@@ -1,0 +1,107 @@
+\begin{thebibliography}{10}
+
+\bibitem{taylor2009transfer}
+Matthew~E Taylor and Peter Stone.
+\newblock Transfer learning and domain adaptation.
+\newblock {\em The handbook of reinforcement learning}, 1:507--549, 2009.
+
+\bibitem{lika2014facing}
+Blerina Lika, Kostas Kolomvatsos, and Stathes Hadjiefthymiades.
+\newblock Facing the cold start problem in recommender systems.
+\newblock {\em Expert Systems with Applications}, 41(4):1915--1931, 2014.
+
+\bibitem{kaur2015personalization}
+Parwinder Kaur, Mohan Sharma, and Rajesh Kumar.
+\newblock Personalization of healthcare in the self-quantified-self era.
+\newblock {\em Perspectives in Health Information Management}, 12, 2015.
+
+\bibitem{sutton1998reinforcement}
+Richard~S Sutton and Andrew~G Barto.
+\newblock {\em Reinforcement learning: An introduction}, volume~1.
+\newblock MIT press Cambridge, 1998.
+
+\bibitem{bellman1957dynamic}
+Richard Bellman.
+\newblock Dynamic programming.
+\newblock 1957.
+
+\bibitem{lecun2015deep}
+Yann LeCun, Yoshua Bengio, and Geoffrey Hinton.
+\newblock Deep learning, 2015.
+
+\bibitem{mnih2013playing}
+Volodymyr Mnih, Koray Kavukcuoglu, and David Silver.
+\newblock Playing atari with deep reinforcement learning.
+\newblock {\em arXiv preprint arXiv:1312.5602}, 2013.
+
+\bibitem{silver2016mastering}
+David Silver, Aja Huang, Chris~J Maddison, Arthur Guez, Laurent Sifre, George Van Den~Driessche, Julian Schrittwieser, Ioannis Antonoglou, Veda Panneershelvam, Marc Lanctot, et~al.
+\newblock Mastering the game of go with deep neural networks and tree search.
+\newblock {\em nature}, 529(7587):484--489, 2016.
+
+\bibitem{robbins1952some}
+Herbert Robbins.
+\newblock Some aspects of the sequential design of experiments.
+\newblock {\em Bulletin of the American Mathematical Society}, 58(5):527--535, 1952.
+
+\bibitem{auer2002finite}
+Peter Auer, Nicolo Cesa-Bianchi, and Paul Fischer.
+\newblock Finite-time analysis of the multiarmed bandit problem.
+\newblock {\em Machine learning}, 47(2-3):235--256, 2002.
+
+\bibitem{harper2015movielens}
+F~Maxwell Harper and Joseph~A Konstan.
+\newblock The movielens datasets: History and context.
+\newblock {\em ACM Transactions on Interactive Intelligent Systems (TiiS)}, 5(4):1--19, 2015.
+
+\bibitem{koren2009matrix}
+Yehuda Koren, Robert~M Bell, and Chris Volinsky.
+\newblock Matrix factorization techniques for recommender systems.
+\newblock {\em Computer}, 42(8):30--37, 2009.
+
+\bibitem{langford2008epoch}
+John Langford and Tong Zhang.
+\newblock The epoch-greedy algorithm for multi-armed bandits with side information.
+\newblock {\em Advances in neural information processing systems}, 21, 2008.
+
+\bibitem{li2010contextual}
+Lihong Li, Wei Chu, John Langford, and Robert~E Schapire.
+\newblock A contextual-bandit approach to personalized news recommendation.
+\newblock {\em Proceedings of the 19th international conference on World wide web}, pages 661--670, 2010.
+
+\bibitem{agrawal2013thompson}
+Shipra Agrawal and Navin Goyal.
+\newblock Thompson sampling for contextual bandits with linear payoffs.
+\newblock {\em International conference on machine learning}, pages 127--135, 2013.
+
+\bibitem{zhang2019warm}
+Chicheng Zhang, Alekh Agarwal, Hal Daumé~III, John Langford, and Sahand Negahban.
+\newblock Warm-starting contextual bandits: Robustly combining supervised and bandit feedback.
+\newblock {\em International conference on machine learning}, pages 7435--7444, 2019.
+
+\bibitem{oetomo2023warm}
+Bastian Oetomo, Malinga Perera, Renata Borovica-Gajic, and Benjamin Rubinstein.
+\newblock Cutting to the chase with warm-start contextual bandits.
+\newblock {\em Knowledge and Information Systems}, 65(9):3533--3565, 2023.
+
+\bibitem{ng1999policy}
+Andrew~Y Ng, Daishi Harada, and Stuart Russell.
+\newblock Policy invariance under reward transformations: Theory and application to reward shaping.
+\newblock {\em International conference on machine learning}, 99:278--287, 1999.
+
+\bibitem{finn2017model}
+Chelsea Finn, Pieter Abbeel, and Sergey Levine.
+\newblock Model-agnostic meta-learning for fast adaptation of deep networks.
+\newblock {\em International conference on machine learning}, pages 1126--1135, 2017.
+
+\bibitem{schaal2016learning}
+Stefan Schaal, Auke Ijspeert, and Aude Billard.
+\newblock Learning from demonstrations or learning by demonstrations?
+\newblock {\em Advances in Robot Learning}, pages 1--13, 2016.
+
+\bibitem{wang2023synthetic}
+Zifeng Wang, Guido Novati, and Petros Koumoutsakos.
+\newblock Synthetic data generation with diffusion models for offline reinforcement learning.
+\newblock {\em arXiv preprint arXiv:2308.12391}, 2023.
+
+\end{thebibliography}

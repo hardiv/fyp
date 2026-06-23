@@ -1,0 +1,28 @@
+\begin{abstract}
+
+Personalised fitness recommendations require transparency to be trusted in
+high-stakes settings. This work presents a glass-box recommender that generates
+per-exercise guidance --- maintain, reduce, defer, or increase --- by comparing
+predicted readiness against planned demand. Readiness combines sleep, heart-rate
+variability, resting heart rate, muscle fatigue, and menstrual-cycle phase through
+a weighted deterministic formula, with per-user latents (sleep need, recovery
+rates, fatigue, and cycle sensitivity) estimated by transparent Bayesian filters.
+Explanations are faithful by construction: they cite only the computational factors
+whose combined contribution suffices to account for the recommendation, as a
+Minimal Sufficient Set (MSS).
+
+The engine emerged from an iterative design process that fixed structural failures
+in demand modelling, defer-floor safety, and cycle-phase integration; its principal
+design decisions are the MSS attribution constraint and a direct luteal-phase
+readiness discount. Evaluation is synthetic only: persona sweeps and ablations,
+component-level estimator benchmarks against simulator ground truth, and a
+comparison in which the engine attains lower regret than a fair black-box baseline
+while remaining the only recommender whose attributions align with the ground-truth
+drivers. The system produces contextually appropriate recommendations, the direct
+cycle channel adds explanatory weight for well-rested users, the MSS constraint
+eliminates over-explanation without omitting genuine drivers, and the defer
+mechanism reaches its intended safety profile at a readiness floor of 0.20.
+Implemented as a proof-of-concept backend with HealthKit integration, the system
+leaves real-user validation, parameter learning from outcomes, and clinical
+validation to future work.
+\end{abstract}

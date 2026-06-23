@@ -1,0 +1,306 @@
+% -----------------------------------------------------------------------
+% RESULTS
+% Scope: what the system produced — evidence only.
+% Interpretation belongs in evaluation.tex.
+% -----------------------------------------------------------------------
+
+\section{System Demonstration}
+\label{sec:results-demo}
+
+Figures~\ref{fig:maya-before} and~\ref{fig:maya-after} show the recommendation
+interface for the Maya persona (push day, cycle day~19, adequate sleep, low
+fatigue). Figure~\ref{fig:maya-before} captures the pre-fix state, in which the
+original contribution shares made it structurally impossible for the demand model
+to exceed a low readiness value. Both push exercises therefore returned
+\texttt{MAINTAIN} regardless of biometric state. Figure~\ref{fig:maya-after}
+shows the corrected output: \texttt{REDUCE} on chest and shoulder
+exercises, with cycle phase cited as the dominant attribution factor in the
+explanation panel. The corrected behaviour is verified by the test suite
+described in Section~\ref{sec:results-tests}.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.45\textwidth]{figures/maya-before-algo-improvements-1.png}
+\hfill
+\includegraphics[width=0.45\textwidth]{figures/maya-before-algo-improvements-2.png}
+\caption{Maya's recommendation before contribution weight correction. Both
+push exercises return \texttt{KEEP INTENSITY/MAINTAIN} despite luteal phase and
+moderate muscular fatigue, because the demand model was structurally incapable of generating
+a positive mismatch with the original contribution shares.}
+\label{fig:maya-before}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.45\textwidth]{figures/maya-after-algo-improvements-1.png}
+\hfill
+\includegraphics[width=0.45\textwidth]{figures/maya-after-algo-improvements-2.png}
+\caption{Maya's recommendation after correction: \texttt{REDUCE} on
+push exercises with cycle phase cited as the dominant attribution factor.}
+\label{fig:maya-after}
+\end{figure}
+
+
+\section{Test Suite}
+\label{sec:results-tests}
+
+The recommendation engine is covered by 324 unit and integration tests spanning
+all action classes, edge inputs, and explanation faithfulness checks. Tests are
+organised into three layers: unit tests for individual scoring functions, persona
+integration tests that exercise the full pipeline end-to-end, and ablation
+regression tests that lock the system's behaviour under parameter variants.
+Table~\ref{tab:test-cases} presents a representative sample illustrating the
+range of inputs and the corresponding expected outputs. All 324 tests pass on the
+corrected system.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lllll}
+\toprule
+Test case & Sleep & HRV dev & Fatigue (legs) & Expected \& Result \\
+\midrule
+All-green          & 8.5\,h & $+15\%$  & 0.05 & \texttt{INCREASE} $\checkmark$ \\
+Moderate fatigue   & 7.0\,h & $0\%$    & 0.45 & \texttt{REDUCE} $\checkmark$ \\
+Depleted (Sam)     & 6.0\,h & $-20\%$  & 0.88 & \texttt{DEFER} $\checkmark$ \\
+Well-rested, luteal& 8.0\,h & $+5\%$   & 0.20 & \texttt{REDUCE} $\checkmark$ \\
+All-null inputs    & N/A    & N/A      & N/A  & \texttt{MAINTAIN} $\checkmark$ \\
+\bottomrule
+\end{tabular}
+\caption{Representative test cases from the engine test suite. All 324
+tests pass on the corrected system.}
+\label{tab:test-cases}
+\end{table}
+
+
+\section{Behavioural Correctness}
+\label{sec:results-correctness}
+
+The persona sweep covers all four action classes across three canonical users.
+Table results are reported as (persona, observation, expected action, actual
+action) tuples; all expected actions were produced by the corrected system.
+
+\textbf{Maya} (push day, cycle day~19, adequate sleep, low fatigue): the engine
+issued \texttt{REDUCE SLIGHT} on chest and shoulder exercises. The dominant
+mismatch factor was $h_{\text{phase}} = 0.88$, which discounts readiness directly
+regardless of sleep score.
+% move to evaluation.tex: With sleep held at its nominal value, the mismatch
+% would not have fired through the sleep channel alone. This confirms the cycle
+% channel as an independent driver.
+
+\textbf{Sam} (leg day, high bilateral fatigue, borderline sleep): global readiness
+fell below the defer floor and the engine issued \texttt{DEFER}. This result depended
+on evaluation order: \texttt{DEFER} is checked before the reduce guardrail, so
+without this ordering the pre-fix system silently downgraded the session to
+\texttt{REDUCE SIGNIFICANT} rather than deferring it entirely.
+
+\textbf{Lena} (full-body session, sleep deficit, elevated RHR, suppressed HRV):
+the engine issued \texttt{DEFER}. The MSS explanation cited sleep deficit and HRV
+deviation jointly; removing either factor individually was not sufficient to alter
+the decision, but their combined contribution crossed the floor threshold. Both
+factors therefore appeared in the explanation.
+
+Prior to the fixes described in Chapter~\ref{ch:methodology}, all three personas
+produced \texttt{MAINTAIN}. The root cause is described in the following section.
+
+
+\section{Contribution Rescaling Ablation}
+\label{sec:results-contributions}
+
+The original contribution share for the back muscle group was $w_{\text{back}} =
+0.22$. At a planned intensity of $75\%$, the resulting demand value was:
+\[
+  \text{demand}_m = 0.75 \times 0.22 = 0.165
+\]
+A readiness value of $0.20$ or above, which is achievable under even moderately
+depleted conditions, was sufficient to produce a non-positive mismatch, and the
+engine defaulted to \texttt{MAINTAIN} for every persona regardless of biometric state.
+This was not a calibration issue; the formula was structurally incapable of
+triggering \texttt{REDUCE} or \texttt{DEFER} for exercises with low contribution
+shares.
+
+After rescaling to $w_{\text{back}} = 0.72$, the demand at the same intensity becomes:
+\[
+  \text{demand}_m = 0.75 \times 0.72 = 0.54
+\]
+A readiness of $0.50$ (consistent with moderate fatigue) now produces a positive
+mismatch of $0.04$, which is sufficient to fire \texttt{REDUCE}. All subsequent
+results use the corrected weights.
+
+
+\section{Defer Floor Ablation}
+\label{sec:results-defer}
+
+The readiness floor was swept across two values: $\theta = 0.08$ and $\theta =
+0.20$. At $\theta = 0.08$, only severely depleted sessions were deferred; the
+Sam persona (borderline-high fatigue, borderline sleep) was not deferred and
+received \texttt{REDUCE SIGNIFICANT} instead.
+
+At $\theta = 0.20$:
+\begin{itemize}
+  \item \textbf{DEFER recall}: $\approx 1.0$; all sessions with global
+    readiness below the floor were correctly deferred across the systematic sweep.
+  \item \textbf{DEFER precision}: $\approx 0.48$; approximately half of
+    deferred sessions were borderline rather than clearly depleted.
+  \item \textbf{Mean regret vs.\ never-defer baseline}: $0.262$ versus $0.249$.
+\end{itemize}
+
+The gap of $0.013$ in mean regret reflects sessions that were deferred
+conservatively (the user could have trained with reduced load).
+% move to evaluation.tex: The precision asymmetry is therefore not treated as
+% a defect. This is the intended failure mode: the system prefers a false
+% positive (unnecessary rest) over a false negative (training on a depleted body).
+
+
+\section{Cycle Phase Ablation}
+\label{sec:results-cycle}
+
+The $h_{\text{phase}}$ ablation compares two formulations for the Maya persona
+(cycle day~19, well-rested, planned push session).
+
+\textbf{Sleep-channel-only formulation}: cycle day has no effect when sleep is
+at its nominal value. Maya's readiness is unmodified by cycle phase; no mismatch
+fires; the engine issues \texttt{MAINTAIN}.
+
+\textbf{Direct $h_{\text{phase}}$ formulation}: readiness is discounted by a
+factor of $0.88$ at peak luteal. Even with adequate sleep, the effective readiness
+for push exercises drops below demand at $75\%$ planned intensity; the engine
+issues \texttt{REDUCE SLIGHT}. The attribution correctly identifies cycle phase as
+the sole cited factor in the MSS explanation, with sleep deficit absent.
+
+% move to evaluation.tex: The ablation confirms that routing cycle-phase
+% influence through the sleep channel is insufficient for users who are
+% otherwise well-rested: the direct discount is the only formulation that
+% produces cycle-sensitive recommendations for this population.
+
+
+\section{Explanation Faithfulness}
+\label{sec:results-faithfulness}
+
+The MSS constraint was evaluated across all persona-and-observation combinations
+in the systematic sweep. For each explanation, the counterfactual check removed
+the top-cited factor and re-ran the engine; if the action changed, the citation
+was confirmed as a genuine driver.
+
+Over the full sweep, the over-explanation rate without the MSS constraint was
+approximately $34\%$: one in three explanations cited at least one factor whose
+removal did not alter the action. With the MSS constraint applied, the
+over-explanation rate fell to $0\%$ across all tested combinations.
+% move to evaluation.tex: no spurious factor was cited in any explanation.
+
+For Lena's defer case, the MSS explanation required two factors (sleep deficit and
+HRV deviation) rather than one: neither alone was sufficient to trigger
+\texttt{DEFER}, but their combination was. The MSS constraint correctly produced a
+two-factor explanation rather than collapsing to the single largest contributor.
+
+
+\section{Sleep-Need Estimator Behaviour}
+\label{sec:results-sleepneed}
+
+The sleep-need estimator was exercised against the simulator's hidden true need
+under cyclical and injury perturbations; the cross-rule selection benchmark behind
+the Kalman choice is reported in Table~\ref{tab:sleep-need-selection}.
+
+Figure~\ref{fig:sleep-need-cycle} shows the estimator tracking a female profile
+whose true sleep need swings with the menstrual cycle. The cyclical harmonics of
+the state-space model follow the phase-locked variation in need, converging to a
+mean absolute error of $0.31$~h once real data begin, while holding the population
+baseline before any personal history exists.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/sleep_need_cycle.png}
+\caption{Sleep-need tracking for a high-need female profile with a pronounced
+cyclical swing. The estimate (green) follows the phase-locked variation in true
+need (red) across menstrual, follicular, ovulatory, and luteal bands, converging
+to a mean absolute error of $0.31$~h. Before day~0 the estimator holds the
+population baseline; marker colour encodes the recovery score.}
+\label{fig:sleep-need-cycle}
+\end{figure}
+
+Figure~\ref{fig:cycle-recovery} shows how cycle phase reaches recovery and
+readiness in the shipped engine. The luteal modulation is a fixed weak prior
+(amplitude $0.15$), applied to the sleep-deficit edge of the recovery map rather
+than as an additive penalty, so its cost is conditional on a sleep deficit: at zero
+deficit the luteal phase costs no recovery, while at a one- and two-hour deficit the
+luteal systemic-recovery drop is $4.0\%$ and $13.4\%$ respectively, flowing through
+to the demanded-muscle readiness. The amplitude shown here is the population
+prior; the live engine personalises it per user through the learned
+cycle-sensitivity $\beta_{\text{phase}}$ (Section~\ref{sec:results-estimators}).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/cycle_recovery_readiness.png}
+\caption{How the menstrual cycle reaches systemic recovery $R(t)$ (top) and leg
+readiness (bottom) under the population-prior modulation (amplitude $0.15$). The
+luteal cost scales with the sleep deficit: negligible at zero deficit, $4.0\%$ at
+one hour, and $13.4\%$ at two hours.}
+\label{fig:cycle-recovery}
+\end{figure}
+
+
+\section{Estimator Benchmarks}
+\label{sec:results-estimators}
+
+Each latent-state estimator was benchmarked standalone against the simulator's
+hidden ground truth, isolating its accuracy from the decision layer.
+
+\textbf{Filtered fatigue latent (R10).} Three variants of the per-muscle fatigue
+estimator were compared on a synthetic roster: a predict-only accumulator, the EKF
+with the objective work-residual correction, and the shipped EKF that additionally
+fuses the RPE residual. Mean converged error falls from $0.090$ (accumulator) to
+$0.068$ (work residual) to $0.057$ (full fusion) --- a $37\%$ reduction from the
+correction step, evidence that the filtered latent tracks true fatigue more closely
+than the pure accumulator.
+
+\textbf{Hierarchical recovery-rate pooling (R2).} Figure~\ref{fig:recovery-efficiency}
+compares partially-pooled recovery-rate estimates against independent per-muscle
+fits as logged observations accumulate. With a single observation per muscle the
+pooled estimate roughly halves the error of the independent fit ($0.049$ versus
+$0.086$~days$^{-1}$); the two converge once about eight observations are available.
+This is the data-efficiency the sparse regime requires: the pooled prior carries the
+estimate when individual data are scarce and yields to it as evidence accumulates.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/recovery_pool_efficiency.png}
+\caption{Hierarchical partial pooling (R2) versus independent per-muscle fits.
+Pooling wins decisively in the sparse-data regime (one to three observations) and
+converges to the independent fit as data accumulate.}
+\label{fig:recovery-efficiency}
+\end{figure}
+
+\textbf{Cycle sensitivity (R5).} Figure~\ref{fig:cycle-sensitivity} shows the
+per-user cycle-sensitivity $\beta_{\text{phase}}$ converging from the weak
+population prior ($0.15$) toward each synthetic user's true sensitivity, identified
+only on luteal days carrying a sleep deficit. Mean final-window error is $0.034$;
+users with strong luteal--deficit exposure converge within tens of sessions, while
+insensitive or low-deficit users converge slowest --- an honest dependence on data
+exposure rather than a defect. This estimator is wired into the live engine: the
+learned $\beta_{\text{phase}}$ replaces the fixed catalogue amplitude in the
+recovery-axis modulation, so a user who demonstrates strong cycle sensitivity
+receives a correspondingly larger luteal recovery discount on deficit days.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/cycle_sensitivity_convergence.png}
+\caption{Per-user cycle sensitivity $\beta_{\text{phase}}$ converging from the weak
+population prior toward each synthetic user's truth (mean final-window error
+$0.034$). Convergence speed tracks luteal--deficit data exposure.}
+\label{fig:cycle-sensitivity}
+\end{figure}
+
+\textbf{Change-point re-convergence (R8).} Figure~\ref{fig:bocpd} shows
+recovery-rate tracking error after an unflagged regime shift. Bayesian online
+change-point detection re-converges in strictly fewer steps than the legacy
+inflation baseline that forgets only on an explicit user injury flag, approaching
+the perfectly-flagged upper bound without needing the flag.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/bocpd_reconvergence.png}
+\caption{Re-convergence of recovery-rate tracking after a silent regime shift.
+BOCPD-driven forgetting re-converges faster than the un-flagged inflation baseline,
+without requiring a user injury flag.}
+\label{fig:bocpd}
+\end{figure}

@@ -1,0 +1,130 @@
+\documentclass[12pt,twoside]{report}
+
+% some definitions for the title page
+\newcommand{\reporttitle}{A Knowledge-Grounded Approach to Personalised and Interpretable Fitness Recommendations}
+\newcommand{\reportauthor}{Hardiv Harshakumar}
+\newcommand{\supervisor}{Tom Crossland}
+\newcommand{\reporttype}{Final Report}
+\newcommand{\degreetype}{Computing MEng} 
+
+% load some definitions and default packages
+\input{includes}
+
+% load some macros
+\input{notation}
+
+% load title page
+\begin{document}
+\input{titlepage}
+
+% list formatting
+\setlist{itemsep=0pt, parsep=0pt}
+
+% page numbering etc.
+\pagenumbering{roman}
+\clearpage{\pagestyle{empty}\cleardoublepage}
+\setcounter{page}{1}
+\pagestyle{fancy}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\input{sections/abstract}
+
+% \cleardoublepage
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% \section*{Acknowledgments}
+% Comment this out if not needed.
+
+% \clearpage{\pagestyle{empty}\cleardoublepage}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%--- table of contents
+\fancyhead[RE,LO]{\sffamily {Table of Contents}}
+\tableofcontents 
+
+
+% \clearpage{\pagestyle{empty}\cleardoublepage}
+\pagenumbering{arabic}
+\setcounter{page}{1}
+\fancyhead[LE,RO]{\slshape \rightmark\/}
+\fancyhead[LO,RE]{\slshape \leftmark\/}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Introduction}%
+\label{ch:introduction}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\input{sections/introduction.tex}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Background}%
+\label{ch:background}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\input{sections/background.tex}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Methodology}%
+\label{ch:methodology}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\input{sections/methodology.tex}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Implementation}%
+\label{ch:implementation}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\input{sections/implementation.tex}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Results and Evaluation}%
+\label{ch:results}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\input{sections/eval-plan.tex}
+
+\input{sections/results.tex}
+
+\input{sections/evaluation.tex}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Conclusion}%
+\label{ch:conclusion}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\input{sections/conclusion.tex}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Ethical Considerations}%
+\label{ch:ethical}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\input{sections/ethical.tex}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Declaration}%
+\label{ch:declaration}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section*{Use of Generative AI}
+
+During this project, I employed generative AI as a supporting tool. It was guided under my
+direct supervision and critical review. During the development phase, AI
+assistance provided technical guidance for software implementation, such as
+diagnosing errors, exploring potential causes of issues, proposing test
+scenarios and evaluation strategies, verifying implementation correctness, and
+accelerating iterative UI prototyping. With respect to this report, generative
+AI use was confined to document refinement activities: reviewing content for
+grammatical accuracy, clarifying written expression, suggesting alternative
+phrasings to resolve ambiguous passages, and restructuring explanations to
+enhance readability. I additionally used these tools to improve the quality of
+communicative elements within the visual interface, ensuring that instructional
+labels and descriptive text provided clearer guidance to users.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% References (Vancouver style)
+\bibliographystyle{unsrt}
+\bibliography{references.bib}
+
+\end{document}

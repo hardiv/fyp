@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sculpt-api"
+version = "0.1.0"
+description = "Walking skeleton API for interpretable fitness recommendations"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.111.0",
+  "pydantic>=2.7.0",
+  "uvicorn>=0.30.0",
+]
+
+[project.optional-dependencies]
+# EVAL-ONLY heavy numerics + plotting (sculpt_api.eval.*): benchmark figures, simulators, metrics.
+# Deliberately kept OUT of the core ``dependencies`` above so the shipped product — the engine
+# (sculpt_api.engine.*) and the API (sculpt_api.api.app) — stays pure-Python and installs without
+# numpy/matplotlib. Only modules under sculpt_api/eval/ may import these; this is verified by
+# tests/unit/test_product_is_pure_python.py (asserts numpy/matplotlib are not imported by the
+# product path). The product never imports anything under sculpt_api/eval/.
+eval = [
+  "numpy>=1.26.0",
+  "matplotlib>=3.8.0",
+]
+dev = [
+  "pytest>=8.2.0",
+  "httpx>=0.27.0",
+  "sculpt-api[eval]",
+]
+
+[tool.setuptools]
+package-dir = {"" = "."}
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["sculpt_api*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

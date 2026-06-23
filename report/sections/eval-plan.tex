@@ -1,0 +1,284 @@
+\section{Research Questions}
+\label{sec:rqs}
+
+\textbf{RQ1 (Contextual appropriateness).} Can a glass-box, formula-derived
+recommendation engine produce contextually appropriate per-exercise adjustments
+from standard biometric inputs? This targets the core mechanical claim of
+the system: that composing readiness, demand, and mismatch through explicit
+formulas (Chapter~\ref{ch:methodology}) suffices to differentiate
+recommendations across exercise type, muscle group, and biometric state. A system
+that collapses to \texttt{MAINTAIN} regardless of inputs would fail this test; the
+evaluation therefore probes the conditions under which each of the three actions
+(\texttt{REDUCE}, \texttt{DEFER}, and \texttt{INCREASE}) is correctly triggered.
+
+\textbf{RQ2 (Cycle-phase modulation).} Does direct cycle-phase modulation of
+readiness via the $h_{\text{phase}}$ multiplier produce meaningfully different
+recommendations compared to routing cycle-phase influence solely through the sleep
+channel? The system supports two modes of incorporating menstrual cycle day: as a
+direct discount on readiness (the current design) and as a soft influence on sleep
+quality scores only. This asks whether the direct channel adds
+independent explanatory and decisional weight for well-rested users, for whom the
+sleep-channel formulation would produce no cycle-phase effect at all.
+
+\textbf{RQ3 (Explanation faithfulness).} Does the Minimal Sufficient Set (MSS)
+constraint on attribution produce explanations that are both faithful and
+parsimonious? The attribution layer uses a leave-one-out, Shapley-inspired
+decomposition over five factors: sleep deficit, HRV deviation, RHR deviation,
+muscle fatigue, and cycle phase. The MSS constraint restricts cited factors to the
+smallest subset whose combined attribution suffices to account for the
+recommendation. This asks whether that constraint eliminates redundant
+citations without omitting genuine drivers.
+
+\textbf{RQ4 (Safety characteristics of the defer mechanism).} What are the
+safety characteristics of the \texttt{DEFER} mechanism as a function of the
+readiness floor parameter? The floor is a hard threshold: any session with
+global readiness below it is deferred regardless of exercise type or plan. The
+choice of floor trades false negatives (deploying a depleted user) against false
+positives (unnecessary rest days). This characterises that trade-off
+empirically and asks whether the design's built-in asymmetry, which prefers
+false positives, is borne out in the recall/precision data.
+
+
+\section{Experimental Design}
+\label{sec:eval-design}
+
+\subsection{Evaluation Approach}
+\label{sec:eval-montecarlo}
+
+Behaviour is evaluated by exercising the engine over a systematic sweep of
+constructed physiological scenarios, supported by three canonical personas. The
+sweep varies five decision-relevant inputs (sleep, HRV deviation,
+resting-heart-rate deviation, per-muscle fatigue, and cycle phase) across
+sub-threshold and supra-threshold readiness regions, so that each action class is
+exercised under inputs of known ground-truth depletion. This supports the recall,
+precision, and over-explanation metrics reported in Chapter~\ref{ch:results}
+without recourse to real-user data.
+
+The three archetype personas (Maya, Sam, and Lena) are fixed, reproducible
+reference cases with no noise injection, used for interpretability checks and to
+anchor the ablation results. Maya is well-rested in the luteal phase; Sam carries
+near-maximal fatigue with borderline sleep; Lena presents uniformly adverse
+signals.
+
+Individual estimators are additionally benchmarked at the component level against
+the simulator's hidden ground truth and against alternative update rules. For
+example, the sleep-need filter is compared across six rules on accuracy,
+smoothness, and turning-point responsiveness (Table~\ref{tab:sleep-need-selection}).
+
+A larger Monte Carlo study that samples a population of synthetic users from
+parametric biometric distributions, perturbs each with measurement noise, and
+reports convergence rates, confidence intervals, and calibration against a
+noise-free oracle is a planned extension rather than part of the present
+evaluation, and is discussed as future work (Section~\ref{sec:conc-future}).
+
+Synthetic evaluation is adopted in place of real-user testing for three reasons.
+First, real-user studies require ethical approval, participant recruitment, and a
+longitudinal commitment of at least eight weeks to capture a full menstrual cycle.
+Second, it enables controlled ablation: the same user profile
+can be evaluated with and without a given component, impossible in
+a between-subjects real-user design. Third, reproducibility requires that
+evaluation inputs be precisely specifiable, and biometric data from wearables is
+subject to proprietary processing that cannot be fully reconstructed. Safety
+characteristics must be established in simulation before any deployment to
+real users.
+
+\subsection{Ablation Design}
+\label{sec:eval-ablations}
+
+Three ablations isolate specific components. In each, a single variable is changed
+and all others held constant.
+
+\textbf{Contribution weight ablation.} The contribution share of each muscle
+group in demand calculation is varied between the original value (back:~$0.22$)
+and the corrected value (back:~$0.72$). All other parameters are fixed. The
+measured outcome is whether \texttt{REDUCE} and \texttt{DEFER} are reachable
+given the planned intensity.
+
+\textbf{Defer floor ablation.} The readiness floor is varied from $0.08$ to
+$0.20$. The measured outcomes are \texttt{DEFER} recall (fraction of genuinely
+depleted sessions correctly deferred), \texttt{DEFER} precision (fraction of
+deferred sessions that were genuinely depleted), and mean regret relative to a
+never-defer baseline.
+
+\textbf{Cycle-phase channel ablation.} The $h_{\text{phase}}$ multiplier is
+removed and cycle day is instead routed through the sleep channel only, as in the
+original formulation. The measured outcome is whether \texttt{REDUCE} fires for
+Maya (well-rested, luteal phase) under each formulation.
+
+\subsection{Faithfulness Evaluation}
+\label{sec:eval-faithfulness}
+
+For each persona-and-observation combination, the MSS explanation is recorded.
+The counterfactual check asks: if the top-cited factor is set to its neutral
+value, does the recommended action change? If so, the citation is confirmed
+as a genuine driver. The over-explanation rate is the fraction of explanations
+citing a factor whose removal does not change the action.
+
+\subsection{Interpretability Evaluation Checklist}
+\label{sec:eval-checklist}
+
+Five interpretability criteria are defined in advance and evaluated
+item-by-item in Chapter~\ref{ch:results}. Table~\ref{tab:interp-checklist}
+states each criterion, its measurement procedure, and the rationale for
+inclusion.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{p{2.8cm} p{5.2cm} p{5.2cm}}
+\toprule
+\textbf{Criterion} & \textbf{Measurement} & \textbf{Rationale} \\
+\midrule
+Faithfulness &
+Over-explanation rate $= 0$ via counterfactual ablation &
+An explanation that cites a non-driver is misleading regardless of
+plausibility; faithfulness is a necessary condition for trust \\
+\addlinespace
+Parsimony &
+Mean factors cited $\leq 3$ across all MSS outputs &
+Cognitive load increases with explanation length; brevity
+favours actionability by athletes and coaches \\
+\addlinespace
+Sufficiency &
+Cited factors jointly account for $\geq 90\%$ of recommendation
+mismatch &
+The explanation must fully account for the recommendation; a partial
+account leaves the user unable to address the underlying cause \\
+\addlinespace
+Auditability &
+Every decision reproducible from inputs and knowledge base alone &
+A practitioner must be able to verify any recommendation manually;
+opacity at any step breaks the audit chain \\
+\addlinespace
+Factor legibility &
+All cited factors map to named physiological quantities &
+Explanations citing abstract derived scores are not interpretable
+to athletes or coaches without specialist knowledge of the model internals \\
+\bottomrule
+\end{tabular}
+\caption{Interpretability evaluation checklist. Each criterion is assessed
+independently in the evaluation chapter.}
+\label{tab:interp-checklist}
+\end{table}
+
+\subsection{Software Engineering Evaluation}
+\label{sec:eval-se}
+
+Four structural properties of the implementation are evaluated independently
+of the behavioural results, since correctness of the software artefact is a
+distinct concern from correctness of the recommendation logic.
+
+\textbf{API contract correctness.} Every response must conform to the Pydantic
+response schema. Any schema violation on any test input constitutes a test
+failure; the reported metric is the number of schema violations across the full
+test suite.
+
+\textbf{Separation of concerns.} Engine modules must have zero imports from
+\texttt{api/}. Any cross-layer dependency is a structural violation, reported
+as a count of violating import statements detected by static analysis.
+
+\textbf{Determinism.} Identical (slow-state, request) input pairs must produce
+identical responses across 100 repeated calls. A single divergent response
+constitutes a failure; the test is run across the persona and stress-test input
+set.
+
+\textbf{Knowledge base validation coverage.} Every invalid knowledge base
+entry type must be covered by a startup validation test. Coverage is reported
+as the fraction of invalid-entry categories for which a corresponding negative
+test exists.
+
+Line coverage for \texttt{engine/} and \texttt{kb/} modules is reported
+separately from the full suite, since these are the components where uncovered
+paths correspond to untested physiological logic rather than boilerplate.
+
+\subsection{Stress Testing}
+\label{sec:eval-stress}
+
+Stress tests verify graceful degradation under extreme and degenerate inputs.
+Six cases are evaluated explicitly.
+
+\textbf{All-null observations.} All biometric fields are set to null, simulating
+a user whose wearable has failed to sync. The system must not raise an unhandled
+exception; the expected response is \texttt{MAINTAIN} with no attribution factors
+cited.
+
+\textbf{Extreme low values.} Sleep is set to 0~hours, HRV to~0, and fatigue
+to~1.0 across all muscle groups. The expected response is \texttt{DEFER}, and the
+test verifies that the floor fires before any per-exercise logic is evaluated.
+
+\textbf{All-green values.} Sleep is set to 10~hours, HRV to 150\% of baseline,
+and fatigue to~0. The expected response is \texttt{INCREASE}, verifying that the
+engine does not suppress upward adjustments under ideal conditions.
+
+\textbf{Missing cycle data.} Cycle day is absent from the request payload.
+The $h_{\text{phase}}$ multiplier must return~1.0 silently; no exception should
+propagate and the response must not reference cycle phase in its attribution.
+
+\textbf{Unknown exercise identifiers.} A request referencing an exercise ID
+not present in the knowledge base must return a structured error response, not
+an HTTP~500. The error payload must identify the unknown identifier.
+
+\textbf{Out-of-range cycle day.} Cycle day~35 is submitted on a declared
+28-day cycle. The system must handle this gracefully, either clamping to
+the declared cycle length or returning a structured validation error, without
+raising an unhandled exception.
+
+
+\section{Metrics}
+\label{sec:eval-metrics}
+
+\textbf{DEFER recall} is the fraction of sessions in which global readiness is
+genuinely below the floor (ground truth: depleted) that the engine correctly
+classifies as \texttt{DEFER}. Recall~$= 1.0$ means no depleted session is sent
+into training.
+
+\textbf{DEFER precision} is the fraction of \texttt{DEFER} decisions in which
+the session was genuinely below the floor. Precision below $1.0$ indicates
+borderline sessions deferred conservatively.
+
+\textbf{Mean regret relative to never-defer} is the mean absolute difference in
+recommendation quality (measured against an oracle that always issues the
+physiologically optimal adjustment) between the full system and a variant with
+the defer mechanism disabled. Lower values indicate the mechanism imposes
+less cost on sessions where training would have been appropriate.
+
+\textbf{Over-explanation rate} is the fraction of MSS explanations that cite at
+least one factor whose removal in a counterfactual ablation does not alter the
+recommended action. A value of~$0$ indicates all cited factors are necessary.
+
+\textbf{Behavioural correctness} is a binary indicator per (persona, observation,
+plan) combination: does the engine produce the expected action? Aggregated as a
+fraction over the full sweep.
+
+
+\section{Threats to Validity}
+\label{sec:eval-threats}
+
+\textbf{Synthetic evaluation only.} All experiments use simulated biometric
+inputs; no real users participated. The behavioural conclusions are therefore
+contingent on the fidelity of the synthetic personas to real physiological
+variation; real-user validation is left to future work.
+
+\textbf{Personas designed to expose failure modes.} Maya, Sam, and Lena were
+constructed to test specific decision boundaries, not sampled from a clinical
+population. The sweep results may be optimistic for edge cases that the persona
+design did not anticipate.
+
+\textbf{Floor and contribution weights calibrated on demo personas.} The defer
+floor ($0.20$) and the corrected contribution weights were selected through
+inspection of persona outputs rather than by optimisation over a held-out
+population. Generalisability to different biometric ranges or workout structures
+is not established.
+
+\textbf{Limited scenario coverage.} The systematic sweep exercises constructed
+scenarios chosen to span the decision boundaries, not a sampled population.
+Behaviour over the full joint distribution of real biometric inputs, including
+its stability under measurement noise, is not characterised here; the planned
+Monte Carlo study (Section~\ref{sec:conc-future}) is the appropriate instrument
+for that.
+
+\textbf{Baseline comparison in simulation.} The black-box comparison
+(Section~\ref{sec:eval-blackbox}) is run against a fair learned baseline and an
+oracle skyline in simulation, not against a deployed commercial product; its
+faithfulness contrast holds by construction rather than as an empirical claim
+about any specific model.

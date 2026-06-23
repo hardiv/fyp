@@ -1,0 +1,49 @@
+This is BibTeX, Version 0.99d (TeX Live 2025)
+Capacity: max_strings=200000, hash_size=200000, hash_prime=170003
+The top-level auxiliary file: main.aux
+The style file: unsrt.bst
+Database file #1: references.bib
+Warning--can't use both volume and number fields in sutton1998reinforcement
+Warning--empty journal in bellman1957dynamic
+You've used 70 entries,
+            1791 wiz_defined-function locations,
+            839 strings with 18221 characters,
+and the built_in function-call counts, 19024 in all, are:
+= -- 1656
+> -- 955
+< -- 24
++ -- 344
+- -- 274
+* -- 1328
+:= -- 2928
+add.period$ -- 213
+call.type$ -- 70
+change.case$ -- 67
+chr.to.int$ -- 0
+cite$ -- 72
+duplicate$ -- 863
+empty$ -- 1780
+format.name$ -- 274
+if$ -- 4270
+int.to.chr$ -- 0
+int.to.str$ -- 70
+missing$ -- 76
+newline$ -- 353
+num.names$ -- 76
+pop$ -- 221
+preamble$ -- 1
+purify$ -- 0
+quote$ -- 0
+skip$ -- 470
+stack$ -- 0
+substring$ -- 1326
+swap$ -- 266
+text.length$ -- 24
+text.prefix$ -- 0
+top$ -- 0
+type$ -- 0
+warning$ -- 2
+while$ -- 184
+width$ -- 72
+write$ -- 765
+(There were 2 warnings)

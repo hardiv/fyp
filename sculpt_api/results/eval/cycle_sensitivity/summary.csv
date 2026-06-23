@@ -1,0 +1,6 @@
+user,beta_true,prior_mean,final_est,final_err,converge_day
+ci_insensitive,0.000,0.150,0.0351,0.0527,193
+cm_population,0.150,0.150,0.0818,0.0430,-1
+cs_moderate,0.300,0.150,0.2828,0.0144,48
+cv_strong,0.500,0.150,0.5500,0.0262,-1
+cl_strong_lowdef,0.450,0.150,0.4054,0.0337,106

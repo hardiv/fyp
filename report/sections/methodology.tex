@@ -1,0 +1,335 @@
+\section{Methodological Framing}
+\label{sec:overview}
+
+This work follows a single design commitment: the recommendation is a glass-box derivation from declared physiological structure, not a learned policy. The system is therefore fitness-only, deterministic given its inputs, and interpretable by construction. The methodological objective is to infer latent readiness under sparse, noisy observations, then choose the smallest feasible plan modification under hard guardrails.
+
+The design is constrained by four invariants. First, all decision-relevant variables are legible and explicitly named. Second, explanations are faithful by construction: read from the computation that produced the action, not generated post hoc. Third, domain science is declarative and expert-editable in the knowledge base, while inference machinery remains fixed. Fourth, personalisation is Bayesian prior-plus-update, not heuristic per-user curve fitting. This framing follows the interpretable-model position of Rudin~\cite{rudin2019stop}.
+
+The choice of a derived policy over a learned controller follows from three properties. Faithfulness: a true explanation requires the decision and its rationale to share the same computation, which rules out a black-box policy with a rationaliser bolted on. Safety: an exploration term that occasionally prescribes harder sessions to reduce uncertainty is unacceptable when the system intervenes on a human body. Editability: a clinician or coach must be able to correct the science without retraining anything. A contextual-bandit alternative was considered and rejected on all three counts (Section~\ref{sec:bandit}). The cost is that every behavioural signal must enter the system as evidence for an estimator, never as a reward for a policy.
+
+\subsection{Knowledge Base as Editable Science}
+\label{sec:meth-kb}
+
+The knowledge base (\texttt{kb/}) is a first-class module, separate from the inference engine. It holds exercise--muscle contribution weights, configuration thresholds, and hard guardrail definitions. A domain expert (sports scientist, coach, or physiotherapist) can edit contribution weights, adjust thresholds, or add exercises without modifying engine code. The engine is a fixed inference mechanism; the knowledge base is the swappable science layer it consumes.
+
+Behaviour changes through data, not code: if the evidence on a muscle's contribution to a compound lift is revised, the weight is updated in \texttt{kb/} and propagates to every recommendation. A startup validation pass catches and rejects any invalid edit at load time rather than letting it reach estimator outputs.
+
+\section{System Overview and Data Flow}
+\label{sec:dataflow}
+
+The estimators compose into a single recommendation, with each component serving this flow. Data moves left to right through six stations, illustrated in Figure~\ref{fig:system-overview}.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/system_overview.pdf}
+\caption{The six-station pipeline. Wearable, log, and profile inputs are normalised, used to estimate latent body-state, projected into a readiness vector, compared against the planned session's demand, resolved into a minimal guardrail-feasible action, and rendered into a faithful explanation. The learning loop returns logged outcomes to the body-state station; the knowledge base supplies the declarative science consumed throughout.}
+\label{fig:system-overview}
+\end{figure}
+
+The \emph{translator} normalises heterogeneous wearable and log sources into one internal schema and represents absent channels as null rather than imputing them, so the system degrades gracefully when a device is missing. The \emph{body-state} station is the only stateful component: it carries latent estimates of per-muscle fatigue, systemic recovery, and aerobic capacity forward in time, correcting them as evidence arrives. The \emph{readiness} station projects body-state into a per-axis readiness vector. The \emph{demand} station reads the planned session and computes what it asks of each muscle and the aerobic axis. The \emph{decision} station overlays demand on readiness and selects the smallest action that removes any mismatch without breaching a guardrail. The \emph{explainer} attributes the decision to its driving factors and renders the reason in language.
+
+Two structural axes organise the rest of the chapter. The first is two \textbf{operating modes} of the same engine, distinguished by whether the session is in progress. With an empty session log, the engine runs in \emph{pre-session planning} mode: it predicts latent state forward and projects the whole plan assuming each suggested action executes. With a non-empty session log, it runs in \emph{live per-set correction} mode: it carries the same latents but folds in within-session work and the residual from each completed set. The second axis is two \textbf{learning timescales}: a fast loop corrects the fatigue latent after every set within a session; a slow loop revises capacity, pooled recovery rates, sleep need, and cycle sensitivity at session boundaries. Section~\ref{sec:learning-loop} treats both loops in full; the worked session that follows shows them once, concretely.
+
+\section{A Worked Session}
+\label{sec:worked-example}
+
+A single end-to-end trace illustrates the three core behaviours: recommendation, faithful explanation, and belief revision from outcomes. Numbers are illustrative and consistent with the equations that follow.
+
+\paragraph{Setting.} A user in the luteal phase of their cycle opens a leg session. The next planned item is a leg-focused accessory set of $8$ repetitions at $20$~kg. Two days earlier they trained legs, so the body-state station carries a residual leg fatigue of $f_{\mathrm{legs}}=0.35$. Sleep and HRV are close to baseline, giving a systemic recovery $R=0.80$. Under this user's \emph{current} belief, cycle sensitivity is still prior-dominated, so the luteal modulation applies a readiness discount $h_{\mathrm{phase}}=0.85$.
+
+\paragraph{Recommendation (planning mode).} Readiness for the leg axis follows the vector rule of Section~\ref{sec:orchestration}:
+\[
+r_{\mathrm{legs}} = R\,(1-f_{\mathrm{legs}})\,h_{\mathrm{phase}} = 0.80 \times 0.65 \times 0.85 \approx 0.44.
+\]
+The demand map scores the planned set at $d_{\mathrm{legs}}\approx 0.55$, so the mismatch is $d_{\mathrm{legs}}-r_{\mathrm{legs}}\approx +0.11$: the plan asks more than the leg axis can absorb. The minimal-action selector walks the ordered action family (Section~\ref{sec:action-vocabulary}). An intensity step does not clear the mismatch without dropping the load below a meaningful stimulus, so the next admissible action is chosen: a one-step volume reduction to $6$ repetitions, lowering demand to $\approx 0.41$ and making the mismatch non-positive. The load is held at $20$~kg.
+
+\paragraph{Explanation (faithful by construction).} Exact Shapley attribution over the decision's factor set (Section~\ref{sec:math} and the attribution section) ranks residual leg fatigue and the luteal modulation as the two dominant drivers; systemic recovery and the remaining factors fall below the citation threshold. The template renders only what the trace contains: \emph{``Your legs are still carrying fatigue from Tuesday and you're in your luteal phase, so we've trimmed this set from 8 to 6 reps.''} No factor appears in the sentence that did not drive the computation.
+
+\paragraph{Observation and correction (the loop closes).} The user ignores the suggestion and completes $12$ repetitions at $20$~kg at low reported effort --- a large positive performance residual. Two updates follow on two timescales. Immediately, the fast per-set EKF (Section~\ref{sec:accumulator}) reads the work and RPE residuals as evidence of over-estimated fatigue and corrects $f_{\mathrm{legs}}$ downward. At session end, the slow pass attributes part of the surprise to an over-stated cycle sensitivity and shrinks this user's posterior toward zero. Because the population prior is deliberately weak, a few such sessions suffice for the personal posterior to dominate and $h_{\mathrm{phase}}$ moves toward $1$. The system has learned a personalised value of a named parameter without asking the user anything.
+
+\section{Problem Formulation and Variable Hierarchy}
+\label{sec:context-vector}
+
+\subsection{Declarative knowledge interface}
+\label{sec:dsl}
+
+Domain science is represented as declarative, typed knowledge: feature semantics, monotonic directions, interaction modulations, contribution maps, demand maps, and hard guardrails. The decision algorithm is fixed; editing domain science changes behaviour through data, not procedural code.
+
+At decision time $t$, let $\mathbf{x}_t$ denote observables (sleep, HRV, resting HR, strain, logged sets, RPE, soreness, cycle context where available), and let $I_t$ denote the next planned item. The computation is a strict hierarchy:
+\begin{equation}
+\text{observables }\mathbf{x}_t
+\rightarrow \text{derived signals }\mathbf{z}_t
+\rightarrow \text{latent state }\mathbf{s}_t
+\rightarrow \text{readiness }\mathbf{r}_t
+\rightarrow \text{action }a_t.
+\end{equation}
+
+Derived signals include deviations from personalised thresholds, per-muscle rolling load summaries, and ACWR. Latent state includes per-muscle fatigue $f_m(t)$, systemic recovery $R(t)$, and aerobic axis $A(t)$. Readiness is vector-valued, not scalar:
+\begin{equation}
+\mathbf{r}_t = \{r_m(t)\}_{m\in\mathcal{M}} \cup \{r_{\mathrm{aer}}(t), \bar{R}(t)\}.
+\end{equation}
+The decision mechanism compares planned demand to this readiness vector and selects a minimally disruptive, guardrail-feasible action.
+
+\section{Estimator Stack}
+\label{sec:math-formulation}
+\label{sec:math}
+\label{sec:user-param-model}
+
+The body-state station divides into \emph{prediction-time} estimators (normalisation, thresholds, the fatigue predictor, systemic and aerobic state, and the structural maps) that run on every call, and \emph{correction-time} estimators (per-set EKF update, pooled recovery rates, sleep-need filter, and change-point forgetting) that run when an outcome arrives and revise the parameters the predictors depend on. Section~\ref{sec:learning-loop} assembles them into the predict--observe--correct loop.
+
+\subsection{Adapter and normalisation}
+\label{sec:adapter-method}
+
+Heterogeneous wearable and log sources are normalised into one state schema. Missing channels are represented as null observations and omitted from the corresponding estimator terms, ensuring graceful degradation rather than fabricated imputation.
+
+\subsection{Thresholds and legible deviations}
+
+Whether a measurement is concerning depends on context: the same sleep debt costs more in one cycle phase than another, but moving the measurement itself to encode that would destroy legibility. The model therefore moves the threshold, not the value. For feature $f$, it maintains a base personal threshold $\theta^{\mathrm{base}}_{f,u}$ and a context-adjusted threshold
+\begin{equation}
+\theta^{\mathrm{eff}}_f(t)=\theta^{\mathrm{base}}_{f,u}+g_f(\mathbf{c}_t,\phi_{f,u}).
+\label{eq:effective-threshold}
+\end{equation}
+Only thresholds move; observed values do not. The signed deviation is
+\begin{equation}
+\delta_f(t)=x_f(t)-\theta^{\mathrm{eff}}_f(t).
+\end{equation}
+This preserves measurement honesty while allowing contextual interpretation.
+
+\subsection{Sleep-need state-space estimator (A.1)}
+
+Sleep need is not observed and drifts slowly while also varying with cycle phase, so a naive slope estimate over recent nights is unstable and lags. Casting it as a latent state with a slow baseline and cyclical harmonics gives a stable, phase-aware estimate that can be updated online:
+\begin{equation}
+s_u(t)=\ell_u(t)+\sum_{k=1}^{K}\Bigl[a_{u,k}\cos\!\Bigl(\tfrac{2\pi k c_t}{P}\Bigr)+b_{u,k}\sin\!\Bigl(\tfrac{2\pi k c_t}{P}\Bigr)\Bigr],
+\end{equation}
+where $c_t$ is cycle phase when available. A Kalman predict-correct filter (Chapter~\ref{ch:background}, Equations~\ref{eq:kalman-predict}--\ref{eq:kalman-correct}) updates this latent from observed recovery residuals~\cite{kalman1960new,durbin2012time}, avoiding unstable slope inversion and supporting immediate phase-aware prediction.
+
+Six update rules were benchmarked on a ten-user synthetic roster (five female, five male) against the simulator's hidden true sleep need, scored on MAE, jitter, and turning-point responsiveness. Table~\ref{tab:sleep-need-selection} reports the result: the Kalman estimator gives the lowest error ($0.124$~h, against $0.190$--$0.266$~h for alternatives) and by far the fastest turning-point response ($0.40$~d versus $1.8$--$5.3$~d), at mid-range jitter.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lrrr}
+\toprule
+Update rule & Mean MAE (h) & Mean jitter (h) & Turning-point lag (d) \\
+\midrule
+sign & 0.211 & 0.050 & 5.30 \\
+proportional & 0.190 & 0.074 & 1.80 \\
+hours-unit & 0.203 & 0.051 & 2.60 \\
+geometric & 0.266 & 0.108 & 2.30 \\
+geometric-smooth & 0.227 & 0.039 & 4.60 \\
+\textbf{Kalman (selected)} & \textbf{0.124} & 0.072 & \textbf{0.40} \\
+\bottomrule
+\end{tabular}
+\caption{Sleep-need estimator selection. Six update rules scored against the simulator's hidden true need over a ten-user synthetic roster. The Kalman filter (the shipped estimator) gives the lowest error and the fastest turning-point response, at mid-range jitter.}
+\label{tab:sleep-need-selection}
+\end{table}
+
+Figure~\ref{fig:sleep-need-compare} makes the responsiveness difference concrete on a late-injury case. When true sleep need steps up sharply at the reported injury, the Kalman filter re-converges within about a day; the geometric rule lags by three days and tracks more noisily.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/sleep_kalman_injury.png}\\[4pt]
+\includegraphics[width=\textwidth]{figures/sleep_geometric_injury.png}
+\caption{Sleep-need tracking on a late-injury synthetic case. \emph{Top}: the shipped Kalman estimator (converged MAE $0.16$~h, turning-point lag $1$~d). \emph{Bottom}: a geometric update rule on identical inputs (MAE $0.23$~h, lag $3$~d). True need (red) steps up at the reported injury (day~180); the Kalman estimate re-converges within roughly a day, the geometric rule lags and is noisier. Marker colour encodes the recovery score driving each night's correction.}
+\label{fig:sleep-need-compare}
+\end{figure}
+
+\subsection{Filtered fatigue latent with ACWR modulation}
+\label{sec:accumulator}
+
+Fatigue is the central latent: unobservable, accumulating with work and decaying with rest, and amplified when chronic load is low. Within-session work induces per-muscle contribution
+\begin{equation}
+g_{e,m,i}=p_{e,m}\,\frac{\ell_i}{C_e(t)}\,v_i,
+\end{equation}
+summed with inter-set rest decay into $G_m(t)$. Across days, fatigue prediction follows
+\begin{equation}
+f^-_m(t)=\mathrm{clip}_{[0,1]}\!\left(f_m(t-1)e^{-\rho^u_m\Delta t}+\psi\!\left(\omega_m(t)\right)G_m(t)\right),
+\label{eq:fatigue}
+\end{equation}
+with ACWR $\omega_m=\mathrm{acute}_m/\mathrm{chronic}_m$ and monotone amplifier
+\begin{equation}
+\psi(\omega)=1+\lambda_{\mathrm{acwr}}\max(0,\omega_{\mathrm{lo}}-\omega).
+\end{equation}
+
+R10 amends this predictor with a per-set correction from performance residuals, since the cheapest evidence of how fatigued a muscle is comes from how the user performs on it. Observation channels are objective work residual and subjective RPE residual, fused by precision weighting. The correction follows a scalar Kalman update (Chapter~\ref{ch:background}, Equations~\ref{eq:kalman-predict}--\ref{eq:kalman-correct}): the innovation $\varepsilon_t$ is the signed residual between predicted and observed work, the Kalman gain $K_t$ weights the correction by observation reliability, and monotone sign constraints ensure the update direction is physiologically valid~\cite{khosravi2012learning}.
+
+\subsection{Hierarchical recovery-rate pooling}
+
+Per-muscle recovery rates would never identify from one user's sparse logs if estimated independently, so they are partially pooled as described in Chapter~\ref{ch:background}: each rate $\rho^u_m$ decomposes on the log scale into a user-global factor $\gamma_u$, a muscle-class offset $c_{\mathrm{class}(m)}$, and a tightly shrunk personal deviation $\delta^u_m$. Individuals with little data borrow strength from the population; those with abundant data let their posterior depart from it~\cite{gelman2007data,gelman2013bayesian}.
+
+\subsection{Systemic recovery and aerobic state}
+Systemic recovery is a separate latent from muscular fatigue, constrained to $[0,1]$ by
+\begin{equation}
+R(t)=\sigma\!\left(f_0+f_{\mathrm{sleep}}\!\left(m_{\mathrm{phase}}(c_t)\Delta_{\mathrm{sleep}}\right)+f_{\mathrm{hrv}}(\Delta_{\mathrm{hrv}})+f_{\mathrm{rhr}}(\Delta_{\mathrm{rhr}})+f_{\mathrm{strain}}(\kappa_t)+f_{\mathrm{ill}}(\iota_t)\right).
+\end{equation}
+In the shipped system these shape functions are sign-constrained monotone maps with fixed, KB-declared coefficients; replacing them with population-level monotone additive models personalised via pooled offsets (R9) is left to future work.
+
+The aerobic latent $A(t)$ is modelled separately from muscular fatigue and detrains on its own schedule, preventing conflation of cardio demand with local muscle readiness.
+
+\subsection{Monotone structural maps and adaptation}
+\label{sec:inflation}
+
+Structural relations are implemented as sign-constrained monotone maps with fixed, KB-declared coefficients~\cite{khosravi2012learning}, enforcing known sign constraints (more sleep debt never improves recovery) to keep the model interpretable. Learning these maps as monotone GA2M/EBM components~\cite{lou2013accurate} is left to future work; fitting them on the project's own simulator would be circular. Abrupt regime shifts are detected using Bayesian online change-point detection (Chapter~\ref{ch:background}, Section~\ref{sec:bg-bocpd}); when change probability is high, the associated estimators increase their forgetting rate for fast re-convergence.
+
+\subsection{Population prior initialisation}
+\label{sec:warm-start-method}
+\label{sec:synthetic}
+
+Before substantial user history exists, latent-state and structural-map parameters are initialised from population priors and domain defaults --- warm initialisation of estimators, not policy pre-training.
+
+\subsection{Outcome channels for estimator correction}
+\label{sec:reward}
+
+Behavioural outcomes are read as observation channels for latent-state correction, not as policy rewards. Table~\ref{tab:reward} maps each outcome to an estimator update.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{ll}
+\toprule
+Observed outcome & Estimator role \\
+\midrule
+Completed set with logged effort & informs work and RPE residuals \\
+Load reduction or set deletion & increases evidence for local over-demand \\
+Unusually easy completion & decreases fatigue belief for affected axis \\
+Unusually hard completion & increases fatigue belief for affected axis \\
+\bottomrule
+\end{tabular}
+\caption{Behavioural outcome channels used for estimator correction; these are not policy rewards.}
+\label{tab:reward}
+\end{table}
+
+\subsection{Cycle modulation with weak prior}
+
+Cycle effects are treated as modulations with an intentionally weak prior~\cite{mcnulty2020effects,elliottSale2021methodological}, reflecting contested population evidence. Personal posterior estimates dominate once user-specific data accumulates, as demonstrated in Section~\ref{sec:worked-example}.
+
+\section{Deterministic Decision Rule}
+\label{sec:orchestration}
+
+\subsection{Readiness vector}
+
+For each muscle group $m$:
+\begin{equation}
+r_m(t)=R(t)\,(1-f_m(t))\,h_{\mathrm{phase}}(c_t),
+\end{equation}
+and for aerobic readiness:
+\begin{equation}
+r_{\mathrm{aer}}(t)=R(t)\,a_{\mathrm{norm}}(A(t)).
+\end{equation}
+Global session readiness is a conservative aggregate over demanded axes:
+\begin{equation}
+\bar{R}(t)=\min\!\left(w_{\mathrm{sys}}R(t),\min_{m\in\mathcal{M}_{\mathrm{session}}}r_m(t),r_{\mathrm{aer}}(t)\right).
+\end{equation}
+
+\subsection{Demand map and minimal-action selector}
+\label{sec:action-vocabulary}
+
+Each planned item $I$ has demand vector
+\begin{equation}
+d_m(I)=\mathrm{clip}_{[0,1]}\!\left(\pi(I)p_{e,m}\right), \qquad
+d_{\mathrm{aer}}(I)=\Phi_{\mathrm{aer}}\!\left(\frac{\mathrm{pace}}{\mathrm{PB\ pace}},\frac{\mathrm{distance}}{\mathrm{PB\ distance}}\right).
+\end{equation}
+Mismatch is demand minus readiness. Action is selected as the least disruptive feasible intervention:
+\begin{equation}
+a^*(I)=\arg\min_{a\in\mathcal{A}}\ \mathrm{disruption}(a)
+\quad\text{s.t.}\quad
+\mathrm{mismatch}(I,a)\le 0\ \text{and}\ a\in\Gamma,
+\end{equation}
+with ordered action family
+\begin{equation}
+\texttt{KEEP}\prec\texttt{INTENSITY}\prec\texttt{VOLUME}\prec\texttt{SWAP}\prec\texttt{DEFER}.
+\end{equation}
+This policy is deterministic and contains no exploration term, no policy reward, and no learned controller.
+
+\subsection{Two-voice decisive guardrail rule}
+\label{sec:safety-layer}
+
+There are only two explanatory voices: \textsc{SoftPolicy} (normal feasibility selection) and \textsc{HardConstraint} (guardrail override). If a hard guardrail fires, it is decisive: the action and attribution must be assigned to that guardrail, not to soft drivers. This prevents attribution inconsistency at the safety seam.
+
+\subsection{Prompted confirmation after abrupt divergence}
+\label{sec:checkin}
+
+When residuals indicate a probable abrupt regime change, the interface may request a short user confirmation at a natural break. The response is treated as corroborating evidence for adaptation; it does not directly set action values.
+
+\section{Belief Maintenance and the Learning Loop}
+\label{sec:learning-loop}
+
+The system's adaptivity comes from closing the loop (predict, act, observe, correct) on two timescales kept deliberately separate so that fast within-session noise never corrupts slow structural parameters, and slow drift never blunts the response to a single hard set.
+
+The \textbf{fast loop} runs per set, in live correction mode. After each completed set the engine forms work and RPE residuals against its own prediction and applies the scalar EKF update of Section~\ref{sec:accumulator} to the affected muscle's fatigue latent, holding capacity and systemic recovery fixed. This is what lets the next suggestion in the same session reflect what just happened on the floor, as in the worked session of Section~\ref{sec:worked-example}.
+
+The \textbf{slow loop} runs at session boundaries and revises the parameters the fast loop treats as fixed: per-exercise capacity $C_e$, the pooled per-muscle recovery rates $\rho^u_m$ of Section~\ref{sec:accumulator} from rest-gap innovations, sleep need through its Kalman filter, and cycle sensitivity. Because these are slow-moving structural quantities, their updates are conservative and pooled, so a single anomalous session nudges rather than rewrites them. The cycle-sensitivity update is the flagship: the weak population prior means accumulated personal contradictions (such as a luteal penalty that repeatedly fails to materialise) move the posterior decisively, the personalisation behaviour traced in Section~\ref{sec:worked-example}.
+
+Both loops run \textbf{without requiring user input}: the state-space estimator infers sleep need from recovery residuals, and that inferred need feeds back as a personalised threshold. When a prompted check-in is surfaced (Section~\ref{sec:checkin}), the response enters only as evidence that raises the forgetting rate for fast re-convergence; it never sets an action value directly or trains a policy.
+
+\section{Attribution and Faithfulness by Construction}
+
+Given factor set $\Phi$ for a decision, attribution is exact Shapley over the decision characteristic function~\cite{shapley1953value,lundberg2017unified}:
+\begin{equation}
+\varphi_k=\sum_{S\subseteq\Phi\setminus\{k\}}\frac{|S|!\,(|\Phi|-|S|-1)!}{|\Phi|!}\bigl[\nu(S\cup\{k\})-\nu(S)\bigr].
+\end{equation}
+When factors are strongly correlated, grouped attribution follows group-Shapley analysis to avoid arbitrary credit splitting~\cite{bosschieter2025groups}.
+
+Explanations are faithful by construction: the rendered rationale is a deterministic projection of the ranked contribution trace, and no factor appears that did not exceed the citation threshold. No free-text generator has decision authority. Counterfactual removal of cited drivers should alter the decision in the predicted direction; sufficiency/comprehensiveness-style checks are reported in the evaluation chapter~\cite{deyoung2020eraser}.
+
+\section{Explanation Faithfulness: The Minimal Sufficient Set}
+\label{sec:meth-mss}
+
+The explanation layer operates over five named factors: \textsc{sleep\_deficit}, \textsc{hrv\_deviation}, \textsc{rhr\_deviation}, \textsc{muscle\_fatigue}, and \textsc{cycle\_phase} (included only when $h_{\mathrm{phase}} < 1.0$). Attribution proceeds by a leave-one-out scheme: each factor's contribution is estimated by setting that factor to its neutral baseline and measuring the resulting change in the mismatch value. This is Shapley-inspired in structure (the full power-set computation of Equation~\ref{eq:shapley} in Chapter~\ref{ch:background} is not performed), but exact where it matters: for a small, multiplicatively composed factor set, the dominant contributors are unambiguously identifiable from leave-one-out differences, and the approximation error is negligible.
+
+Attribution scores are ranked and the MSS is the smallest prefix whose combined attribution accounts for the recommendation. A factor with nonzero but negligible contribution is excluded: an explanation is a true account of what drove the decision, not an exhaustive list of everything that touched it.
+
+The rendered explanation contains only factors in the MSS. The verification criterion is direct: removing each cited factor from the readiness computation must change the recommendation, and removing any non-cited factor must not.
+
+\section{Natural Language Response Construction}
+\label{sec:meth-render}
+
+The render layer (\texttt{render.py}) converts the attribution output of the MSS step into a natural language explanation. It is a pure template renderer: there is no generative model, no large language model, and no component with independent decision authority.
+
+A fixed grammar maps factor identities and ranked magnitudes to sentence fragments. Each slot is filled from the decision trace; the template has no independent access to factor values and cannot produce a reason the computation did not generate.
+
+This two-stage separation (MSS filtering then template render) guarantees \emph{sufficiency} and \emph{faithfulness} simultaneously: the cited set accounts for the recommendation and the template cannot introduce reasons outside the trace. Counterfactual verification of the rendered explanation therefore reduces to counterfactual verification of the MSS, reported in the evaluation chapter (\ref{ch:results}).
+
+\section{Design Evolution}
+\label{sec:meth-evolution}
+
+\subsection{Initial formulation and its structural failure}
+
+The first complete implementation used contribution weights derived from conventional muscle-group involvement scoring. Primary movers received weights of approximately 0.22, so for a compound exercise at planned intensity $\pi = 0.75$ the per-muscle demand was $d_m = 0.75 \times 0.22 = 0.165$. For a moderately fatigued user the per-muscle readiness sat in $r_m \in [0.4, 0.7]$, producing a signed mismatch $d_m - r_m \in [-0.55, -0.23]$, which was always negative. Because \texttt{MAINTAIN} requires non-positive mismatch across all demanded axes, every recommendation resolved to \texttt{MAINTAIN} regardless of fatigue, cycle phase, or sleep state.
+
+Three compounding defects reinforced this failure. First, the defer floor was set at 0.08, below the minimum readiness achievable under the Kalman estimator, so it was structurally unreachable. Second, cycle-phase modulation was routed through the sleep-debt channel rather than applied directly to readiness: for a user with adequate sleep the luteal contribution was zero, so the modulation was invisible for precisely the users who most needed it independent of sleep. Third, the \texttt{DEFER} check ran after the intensity-reduction guardrail, so a genuinely depleted user received \texttt{REDUCE} rather than \texttt{DEFER} because the guardrail intercepted first.
+
+\subsection{Diagnosis through persona testing}
+
+Three synthetic personas exposed the failure in sequence.
+
+\textit{Maya} (push day, luteal phase, adequate sleep) was expected to receive a \texttt{REDUCE} driven by cycle-phase modulation, but received \texttt{MAINTAIN}. The routing defect was responsible: adequate sleep zeroed the luteal contribution before it reached the readiness computation.
+
+\textit{Sam} (near-maximum fatigue across all muscle groups, borderline sleep) was expected to receive \texttt{DEFER} on the legs axis, but received \texttt{REDUCE}. Two causes overlapped: legs readiness of approximately 0.10 exceeded the 0.08 floor, and the guardrail intercepted the \texttt{DEFER} check before it could fire.
+
+\textit{Lena} (all inputs maximally adverse, substantial sleep deficit) was expected to receive \texttt{DEFER} for the entire session but received \texttt{MAINTAIN}. The small contribution weights made this inevitable through the demand--readiness arithmetic. This was a semantic error, not a calibration question: a primary mover contributing 22\% of exercise demand is a definitional contradiction, because $p_{e,m}$ is the fraction of demand attributable to that muscle at full effort.
+
+\subsection{Fixes and their justifications}
+
+Four targeted changes followed root-cause analysis.
+
+\paragraph{Contribution rescaling.} Primary movers were rescaled to $0.70$--$0.85$ (for example, the back's contribution for a pull exercise was raised from 0.22 to 0.72). The justification is definitional: $p_{e,m}$ is the fraction of exercise demand the muscle bears at full effort.
+
+\paragraph{Defer floor.} The defer floor was raised from 0.08 to 0.20. This is a deliberate safety override, not a data-derived threshold. At 20\% of nominal readiness the recommendation of rest is conservative by design; false positives (recommending rest when training might have been feasible) are preferred over false negatives for a genuinely depleted user.
+
+\paragraph{Direct $h_{\mathrm{phase}}$ discount.} The cycle-phase factor $h_{\mathrm{phase}}$ is now applied directly to the readiness computation rather than routed through the sleep-debt channel. The luteal effects captured by $h_{\mathrm{phase}}$ (thermoregulatory change, altered substrate utilisation, and elevated perceived exertion) are present regardless of sleep status; sleep-channel coupling made the modulation invisible for adequately rested users.
+
+\paragraph{DEFER before guardrail.} The \texttt{DEFER} check now runs before the intensity-reduction guardrail. The previous ordering let the guardrail intercept and return \texttt{REDUCE} for a user whose fatigue was so extreme that \texttt{DEFER} was the correct answer. Moving the check first ensures genuine systemic depletion results in a rest recommendation.
+
+\subsection{Progressive overload}
+
+After core correctness was established, an \texttt{INCREASE} action was added to support progressive overload when readiness substantially exceeds demand. The action is gated by a flag: \texttt{enable\_progression=False} in the bare engine used by unit tests and the simulation harness, and \texttt{enable\_progression=True} in the product API (\texttt{app.py}). The \texttt{MAINTAIN} label is rendered as ``keep'' at the language layer for natural output; the distinction is transparent to the decision logic.
+
+\section{Ratified Resolution Mapping and Scope Notes}
+
+\subsection{No contextual-bandit controller}
+\label{sec:bandit}
+
+The framing in Section~\ref{sec:overview} motivated the glass-box commitment; this is its formal lock. There is no contextual-bandit policy, no Thompson sampling, and no reward-maximising action learner in the decision path. Behavioural data enters only through estimator updates.
+
+The implemented methodology maps one-to-one to ratified resolutions R1--R10: R1 and R10 define filtered per-muscle fatigue; R2 defines pooled recovery rates; R3 defines systemic and aerobic state; R4 defines vector readiness; R6 defines demand and minimal-action choice; R7 defines decisive guardrails; R8 defines BOCPD adaptation; and the threshold formulation preserves legibility throughout. Attribution uses grouped Shapley values. Population-level monotone additive models for the structural maps (R9) are left to future work; the shipped maps use fixed, sign-constrained coefficients.

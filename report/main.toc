@@ -1,0 +1,145 @@
+\babel@toc {english}{}\relax 
+\contentsline {chapter}{\numberline {1}Introduction}{2}{chapter.2}%
+\contentsline {section}{\numberline {1.1}Motivation}{2}{section.3}%
+\contentsline {subsection}{\numberline {1.1.1}The Personalisation Gap}{2}{subsection.4}%
+\contentsline {subsection}{\numberline {1.1.2}The Case for Interpretability by Construction}{3}{subsection.5}%
+\contentsline {subsection}{\numberline {1.1.3}The Expert Alignment Problem}{3}{subsection.6}%
+\contentsline {section}{\numberline {1.2}Existing Approaches and Limitations}{3}{section.7}%
+\contentsline {section}{\numberline {1.3}Proposed Approach}{4}{section.8}%
+\contentsline {section}{\numberline {1.4}Contributions}{5}{section.9}%
+\contentsline {chapter}{\numberline {2}Background}{7}{chapter.14}%
+\contentsline {section}{\numberline {2.1}Black-Box Candidate Approaches}{7}{section.19}%
+\contentsline {subsection}{\numberline {2.1.1}Deep Neural Recommenders and Predictors}{7}{subsection.20}%
+\contentsline {subsection}{\numberline {2.1.2}Full Reinforcement Learning}{8}{subsection.21}%
+\contentsline {subsection}{\numberline {2.1.3}Contextual Bandits}{8}{subsection.22}%
+\contentsline {paragraph}{Science grounding.}{9}{section*.23}%
+\contentsline {paragraph}{Faithfulness under override.}{9}{section*.24}%
+\contentsline {subsection}{\numberline {2.1.4}Post-Hoc Explainability}{9}{subsection.25}%
+\contentsline {section}{\numberline {2.2}Recommender Systems}{10}{section.26}%
+\contentsline {subsection}{\numberline {2.2.1}Collaborative Filtering, Matrix Factorisation, and Content-Based Methods}{10}{subsection.27}%
+\contentsline {subsection}{\numberline {2.2.2}Context-Aware and Sequential Recommendation}{10}{subsection.28}%
+\contentsline {subsection}{\numberline {2.2.3}Cold Start and Data Sparsity}{10}{subsection.29}%
+\contentsline {subsection}{\numberline {2.2.4}Knowledge-Based and Explainable Recommendation}{11}{subsection.30}%
+\contentsline {section}{\numberline {2.3}The Chosen Approach: Technical Deep Dive}{11}{section.31}%
+\contentsline {subsection}{\numberline {2.3.1}Intrinsically Interpretable Models}{11}{subsection.32}%
+\contentsline {paragraph}{Rule lists and decision sets.}{11}{section*.33}%
+\contentsline {paragraph}{Generalised Additive Models (GAMs).}{11}{section*.34}%
+\contentsline {paragraph}{Monotonic and constraint-based models.}{12}{section*.35}%
+\contentsline {subsection}{\numberline {2.3.2}Knowledge-Based Systems and Declarative Knowledge Representation}{12}{subsection.36}%
+\contentsline {subsection}{\numberline {2.3.3}Hierarchical Bayesian Personalisation and Partial Pooling}{13}{subsection.37}%
+\contentsline {subsection}{\numberline {2.3.4}State-Space Models and Kalman Filtering for Latent Physiological State}{13}{subsection.38}%
+\contentsline {subsection}{\numberline {2.3.5}Bayesian Online Change-Point Detection}{14}{subsection.41}%
+\contentsline {subsection}{\numberline {2.3.6}Shapley Attribution and Evaluating Explanation Faithfulness}{14}{subsection.43}%
+\contentsline {section}{\numberline {2.4}Health and Fitness Grounding}{15}{section.45}%
+\contentsline {subsection}{\numberline {2.4.1}Training Readiness: HRV, Resting Heart Rate, and Sleep}{16}{subsection.46}%
+\contentsline {subsection}{\numberline {2.4.2}Training Load: Session RPE and the Acute:Chronic Workload Ratio}{16}{subsection.47}%
+\contentsline {subsection}{\numberline {2.4.3}Skeletal-Muscle Fatigue, DOMS, Detraining, and Periodisation}{17}{subsection.48}%
+\contentsline {subsection}{\numberline {2.4.4}Menstrual Cycle and Exercise Performance}{17}{subsection.49}%
+\contentsline {subsection}{\numberline {2.4.5}Consumer Wearable Validity}{18}{subsection.50}%
+\contentsline {section}{\numberline {2.5}Synthesis}{19}{section.51}%
+\contentsline {chapter}{\numberline {3}Methodology}{20}{chapter.52}%
+\contentsline {section}{\numberline {3.1}Methodological Framing}{20}{section.53}%
+\contentsline {subsection}{\numberline {3.1.1}Knowledge Base as Editable Science}{20}{subsection.54}%
+\contentsline {section}{\numberline {3.2}System Overview and Data Flow}{21}{section.55}%
+\contentsline {section}{\numberline {3.3}A Worked Session}{22}{section.57}%
+\contentsline {paragraph}{Setting.}{22}{section*.58}%
+\contentsline {paragraph}{Recommendation (planning mode).}{22}{section*.59}%
+\contentsline {paragraph}{Explanation (faithful by construction).}{22}{section*.60}%
+\contentsline {paragraph}{Observation and correction (the loop closes).}{22}{section*.61}%
+\contentsline {section}{\numberline {3.4}Problem Formulation and Variable Hierarchy}{23}{section.62}%
+\contentsline {subsection}{\numberline {3.4.1}Declarative knowledge interface}{23}{subsection.63}%
+\contentsline {section}{\numberline {3.5}Estimator Stack}{23}{section.66}%
+\contentsline {subsection}{\numberline {3.5.1}Adapter and normalisation}{23}{subsection.67}%
+\contentsline {subsection}{\numberline {3.5.2}Thresholds and legible deviations}{24}{subsection.68}%
+\contentsline {subsection}{\numberline {3.5.3}Sleep-need state-space estimator (A.1)}{24}{subsection.71}%
+\contentsline {subsection}{\numberline {3.5.4}Filtered fatigue latent with ACWR modulation}{24}{subsection.75}%
+\contentsline {subsection}{\numberline {3.5.5}Hierarchical recovery-rate pooling}{25}{subsection.79}%
+\contentsline {subsection}{\numberline {3.5.6}Systemic recovery and aerobic state}{25}{subsection.80}%
+\contentsline {subsection}{\numberline {3.5.7}Monotone structural maps and adaptation}{26}{subsection.82}%
+\contentsline {subsection}{\numberline {3.5.8}Population prior initialisation}{26}{subsection.83}%
+\contentsline {subsection}{\numberline {3.5.9}Outcome channels for estimator correction}{27}{subsection.84}%
+\contentsline {subsection}{\numberline {3.5.10}Cycle modulation with weak prior}{27}{subsection.86}%
+\contentsline {section}{\numberline {3.6}Deterministic Decision Rule}{27}{section.87}%
+\contentsline {subsection}{\numberline {3.6.1}Readiness vector}{27}{subsection.88}%
+\contentsline {subsection}{\numberline {3.6.2}Demand map and minimal-action selector}{27}{subsection.92}%
+\contentsline {subsection}{\numberline {3.6.3}Two-voice decisive guardrail rule}{28}{subsection.96}%
+\contentsline {subsection}{\numberline {3.6.4}Prompted confirmation after abrupt divergence}{28}{subsection.97}%
+\contentsline {section}{\numberline {3.7}Belief Maintenance and the Learning Loop}{28}{section.98}%
+\contentsline {section}{\numberline {3.8}Attribution and Faithfulness by Construction}{29}{section.99}%
+\contentsline {section}{\numberline {3.9}Explanation Faithfulness: The Minimal Sufficient Set}{29}{section.101}%
+\contentsline {section}{\numberline {3.10}Natural Language Response Construction}{29}{section.102}%
+\contentsline {section}{\numberline {3.11}Design Evolution}{30}{section.103}%
+\contentsline {subsection}{\numberline {3.11.1}Initial formulation and its structural failure}{30}{subsection.104}%
+\contentsline {subsection}{\numberline {3.11.2}Diagnosis through persona testing}{30}{subsection.105}%
+\contentsline {subsection}{\numberline {3.11.3}Fixes and their justifications}{31}{subsection.106}%
+\contentsline {paragraph}{Contribution rescaling.}{31}{section*.107}%
+\contentsline {paragraph}{Defer floor.}{31}{section*.108}%
+\contentsline {paragraph}{Direct $h_{\mathrm {phase}}$ discount.}{31}{section*.109}%
+\contentsline {paragraph}{DEFER before guardrail.}{31}{section*.110}%
+\contentsline {subsection}{\numberline {3.11.4}Progressive overload}{31}{subsection.111}%
+\contentsline {section}{\numberline {3.12}Ratified Resolution Mapping and Scope Notes}{32}{section.112}%
+\contentsline {subsection}{\numberline {3.12.1}No contextual-bandit controller}{32}{subsection.113}%
+\contentsline {chapter}{\numberline {4}Implementation}{33}{chapter.114}%
+\contentsline {section}{\numberline {4.1}Introduction}{33}{section.115}%
+\contentsline {section}{\numberline {4.2}System Architecture}{33}{section.116}%
+\contentsline {section}{\numberline {4.3}Backend Design}{33}{section.117}%
+\contentsline {subsection}{\numberline {4.3.1}Framework and module structure}{33}{subsection.118}%
+\contentsline {subsection}{\numberline {4.3.2}Knowledge base and startup validation}{34}{subsection.119}%
+\contentsline {subsection}{\numberline {4.3.3}In-memory state and the determinism contract}{34}{subsection.120}%
+\contentsline {subsection}{\numberline {4.3.4}Persona seeding}{34}{subsection.121}%
+\contentsline {subsection}{\numberline {4.3.5}Testing Approach}{35}{subsection.122}%
+\contentsline {section}{\numberline {4.4}Frontend Design}{35}{section.123}%
+\contentsline {subsection}{\numberline {4.4.1}Technology choices}{35}{subsection.124}%
+\contentsline {subsection}{\numberline {4.4.2}State management}{35}{subsection.125}%
+\contentsline {section}{\numberline {4.5}HealthKit Integration}{35}{section.126}%
+\contentsline {section}{\numberline {4.6}Auth and User Model}{36}{section.127}%
+\contentsline {section}{\numberline {4.7}API Design}{36}{section.128}%
+\contentsline {section}{\numberline {4.8}Design Evolution}{36}{section.129}%
+\contentsline {section}{\numberline {4.9}Implementation Status}{37}{section.130}%
+\contentsline {chapter}{\numberline {5}Results and Evaluation}{38}{chapter.131}%
+\contentsline {section}{\numberline {5.1}Research Questions}{38}{section.132}%
+\contentsline {section}{\numberline {5.2}Experimental Design}{38}{section.133}%
+\contentsline {subsection}{\numberline {5.2.1}Evaluation Approach}{38}{subsection.134}%
+\contentsline {subsection}{\numberline {5.2.2}Ablation Design}{39}{subsection.135}%
+\contentsline {subsection}{\numberline {5.2.3}Faithfulness Evaluation}{40}{subsection.136}%
+\contentsline {subsection}{\numberline {5.2.4}Interpretability Evaluation Checklist}{40}{subsection.137}%
+\contentsline {subsection}{\numberline {5.2.5}Software Engineering Evaluation}{41}{subsection.139}%
+\contentsline {subsection}{\numberline {5.2.6}Stress Testing}{41}{subsection.140}%
+\contentsline {section}{\numberline {5.3}Metrics}{42}{section.141}%
+\contentsline {section}{\numberline {5.4}Threats to Validity}{42}{section.142}%
+\contentsline {section}{\numberline {5.5}System Demonstration}{43}{section.143}%
+\contentsline {section}{\numberline {5.6}Test Suite}{44}{section.146}%
+\contentsline {section}{\numberline {5.7}Behavioural Correctness}{45}{section.148}%
+\contentsline {section}{\numberline {5.8}Contribution Rescaling Ablation}{45}{section.149}%
+\contentsline {section}{\numberline {5.9}Defer Floor Ablation}{46}{section.150}%
+\contentsline {section}{\numberline {5.10}Cycle Phase Ablation}{46}{section.151}%
+\contentsline {section}{\numberline {5.11}Explanation Faithfulness}{46}{section.152}%
+\contentsline {section}{\numberline {5.12}Sleep-Need Estimator Behaviour}{47}{section.153}%
+\contentsline {section}{\numberline {5.13}Estimator Benchmarks}{47}{section.156}%
+\contentsline {section}{\numberline {5.14}RQ1: Contextual Appropriateness}{49}{section.160}%
+\contentsline {section}{\numberline {5.15}RQ2: Cycle Phase Modulation}{50}{section.161}%
+\contentsline {section}{\numberline {5.16}RQ3: Explanation Faithfulness}{50}{section.162}%
+\contentsline {section}{\numberline {5.17}Interpretability Checklist}{51}{section.163}%
+\contentsline {section}{\numberline {5.18}RQ4: Safety Characteristics}{52}{section.164}%
+\contentsline {section}{\numberline {5.19}Software Engineering Evaluation}{52}{section.165}%
+\contentsline {section}{\numberline {5.20}Comparison with Black-Box Baselines}{52}{section.166}%
+\contentsline {section}{\numberline {5.21}Design Limitations and Future Work}{53}{section.168}%
+\contentsline {chapter}{\numberline {6}Conclusion}{54}{chapter.169}%
+\contentsline {section}{\numberline {6.1}Summary of Contributions}{54}{section.170}%
+\contentsline {section}{\numberline {6.2}Reflections on Design}{54}{section.171}%
+\contentsline {section}{\numberline {6.3}Key Findings}{54}{section.172}%
+\contentsline {section}{\numberline {6.4}Relation to Prior Work}{55}{section.173}%
+\contentsline {section}{\numberline {6.5}Limitations}{55}{section.174}%
+\contentsline {section}{\numberline {6.6}Future Work}{55}{section.175}%
+\contentsline {section}{\numberline {6.7}Closing Remarks}{55}{section.176}%
+\contentsline {chapter}{\numberline {7}Ethical Considerations}{56}{chapter.177}%
+\contentsline {section}{\numberline {7.1}Advisory Nature and Autonomy}{56}{section.178}%
+\contentsline {section}{\numberline {7.2}Safety and the Defer Mechanism}{56}{section.179}%
+\contentsline {section}{\numberline {7.3}Transparency and Faithfulness}{56}{section.180}%
+\contentsline {section}{\numberline {7.4}Sensitive Data: Menstrual Cycle}{57}{section.181}%
+\contentsline {section}{\numberline {7.5}Scope and Non-Clinical Framing}{57}{section.182}%
+\contentsline {section}{\numberline {7.6}Reproducibility and Honesty About Limitations}{58}{section.183}%
+\contentsline {section}{\numberline {7.7}Safety-First Development and the Deferral of Real-User Testing}{58}{section.184}%
+\contentsline {section}{\numberline {7.8}Algorithmic Recommendations and the Role of the Personal Trainer}{58}{section.185}%
+\contentsline {section}{\numberline {7.9}Computational Cost and Environmental Footprint}{59}{section.186}%
+\contentsline {chapter}{\numberline {8}Declaration}{60}{chapter.187}%

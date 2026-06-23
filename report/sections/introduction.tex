@@ -1,0 +1,217 @@
+\section{Motivation}
+
+\subsection{The Personalisation Gap}
+
+Expert knowledge in the fitness domain is mature and well-codified. More than
+fifty years of sports science has produced principled guidelines on load
+management, recovery, and injury prevention. Domain experts can express this
+knowledge as population-level rules: sleep below six hours impairs next-day
+recovery; hormonal shifts in the luteal phase can reduce training effectiveness
+for sensitive athletes; and recovery time increases with training load and
+decreases with fitness.
+
+These rules represent scientific consensus, and recommendations
+that contradict them without justification risk potential harm to the user.
+However, these expert rules are population-level rather than individual.
+Recovery thresholds, sleep needs, exertion tolerance, and hormonal sensitivity
+can vary markedly between athletes. A threshold calibrated to the population
+average may be suboptimal for most users and potentially dangerous for outliers.
+
+Personal characteristics are also
+non-stationary: sleep need, per-muscle recovery rate, and cycle sensitivity all change
+over months, and can shift abruptly after injury or illness, so a system personalised at one
+point in time will not stay optimal.
+
+Recommendations must therefore be personalised to the individual's current
+physiological state using their own data. Yet learning from user data alone risks divergence from
+evidence-based guidance.
+
+For instance, a purely data-driven system could learn that poor sleep
+is benign for a particular athlete (because that athlete consistently trains through fatigue
+without immediate measurable harm) and issue recommendations inconsistent with the
+underlying physiology. In a health domain where the consequence of divergence
+from evidence-based guidance is potential injury, neither option in isolation is acceptable.
+
+This is compounded by two structural constraints. Firstly, per-user data is sparse:
+an athlete who trains three to five times per week accumulates at most a few
+hundred labelled sessions per year, which is too few to identify a flexible model's
+parameters reliably without some prior structure. Secondly, interpretability is
+critical. Athletes, coaches, and practitioners should be able to inspect every
+recommendation and trace it to specific named factors, allowing them to verify that the reasoning
+is consistent with the science they understand. A recommendation that is correct
+on average but opaque in any given instance cannot earn the trust needed for
+consistent adherence in a health setting.
+
+\subsection{The Case for Interpretability by Construction}
+
+The requirement for interpretability in this setting relates to three distinct
+functional needs: trust and actionability, faithfulness, and safety by design.
+
+Trust and actionability is central because an athlete or coach who cannot trace a
+recommendation to specific, named physiological factors has no principled basis
+for deciding whether to follow it. Trust is established by the coherence of
+individual decisions with known science; opaque recommendations, however accurate
+on average, cannot build this trust~\cite{rudin2019stop}.
+
+Faithfulness is equally essential. Post-hoc explanation methods, such as
+attaching an approximate explanation to a black-box decision after inference,
+cannot guarantee that the stated reason is the true computational
+reason~\cite{mittelstadt2019explaining}. If a safety constraint overrides a
+learned policy's preferred action and the explanation is read off the policy's
+parameters, the attribution cites factors that did not determine the
+decision---an error that is structural rather than incidental. Faithfulness
+therefore requires that the explanation be a direct result of the computation
+that produced the decision.
+
+Safety by design follows from these requirements. A recommendation system that
+explores unsafe training loads to probe a reward surface is inappropriate in a
+health setting regardless of how exploration is
+motivated~\cite{garcia2015comprehensive}. When the decision process is
+transparent at every step, safety properties can be verified structurally
+through hard guardrails rather than established empirically after deployment.
+
+\subsection{The Expert Alignment Problem}
+
+The core design challenge is preserving the science as a standing constraint
+throughout personalisation, rather than as a warm-start that is abandoned once
+learning begins.
+
+Systems that encode expert knowledge as a fixed prior and then
+learn away from it as data accumulate are unsafe in precisely the cases where
+safety matters most: for the athlete whose physiology departs from population
+norms, and in the period immediately following injury or illness when the personal
+model is most uncertain.
+
+Personalisation and expert alignment are not opposing objectives, but require
+integration. A system that keeps the two in dialogue throughout deployment can
+discover individual departures from population norms without losing its grounding
+in the physiology that makes those departures interpretable. This allows the
+system to adapt to the individual while preserving the science as a constraint
+on that adaptation.
+
+This work addresses
+the particular design problem of how to make a recommendation system simultaneously
+interpretable by construction, personalised from sparse data, and continuously
+anchored in sports science.
+
+\section{Existing Approaches and Limitations}
+
+Static rule-based systems provide safe, science-grounded recommendations from day
+one but cannot adapt to individual variation: rules apply uniformly to all users,
+with no mechanism to discover whether a particular athlete recovers faster, needs more
+sleep, or is more sensitive to hormonal modulation than the population average.
+
+Alternatively, learned systems, such as deep neural
+recommenders, reinforcement-learning policies, and contextual bandits, face the
+opposite limitations: they adapt from data but require dense interaction
+histories, provide no native mechanism for incorporating sports-science
+knowledge as a standing constraint, and produce explanations that are either
+absent or post-hoc approximations whose faithfulness
+cannot be guaranteed~\cite{rudin2019stop,adebayo2018sanity}.
+
+Both of these approaches suffer from the expert alignment problem: the static
+system is aligned but cannot personalise, while the learned system can
+personalise but may diverge from the science as it learns.
+
+One potential workaround is warm-starting a learned model on expert-rule
+outputs, but this only relocates the data requirement
+rather than removing it. The science is abandoned at inference time: once
+learning begins on user feedback, encoded knowledge is baked into undifferentiated
+parameter vectors and may be silently overwritten.
+
+To introduce safety layers, reward shaping and
+constrained-MDP methods can be used. However, these approaches preserve the opacity of the
+underlying policy, inheriting the faithfulness problem for any explanation derived
+from policy weights. There is also a deeper structural limitation. 
+
+When a hard safety constraint overrides a
+learned policy's recommendation, the explanation derived from the policy parameters
+attributes the decision to the wrong computational source. This error cannot be
+corrected by improving the explanation method, because the explanation is not
+derived from the computation that made the
+decision~\cite{mittelstadt2019explaining}. This limits faithfulness and, consequently, safety.
+
+The resolution is interpretability by construction: a decision mechanism whose
+internal state is, at every step, a named and human-readable quantity, and whose
+explanation is a projection of the actual computation rather than an approximation
+of it~\cite{rudin2019stop}.
+
+Chapter~\ref{ch:background} surveys the candidate
+approaches in detail and establishes the technical foundations of the chosen
+design.
+
+\section{Proposed Approach}
+
+This work proposes a glass-box, knowledge-driven recommender for personalised
+fitness recommendation in which interpretability is a structural property of the
+decision mechanism.
+
+The core insight is that a recommendation is a decision to be
+derived from an explicit comparison between the user's current physiological state
+and the demands of the planned activity, under constraints that encode the science.
+
+Each day, the system estimates the user's readiness from their observables: per-muscle
+readiness derived from accumulated fatigue, an aerobic capacity axis and
+systemic recovery. This systemic recovery would be derived from sleep debt, HRV deviation, and
+resting heart-rate deviation.
+
+The planned session's demand is then compared to the user's readiness; based on
+this comparison, the system selects the minimal feasible action (scale
+intensity, scale volume, swap an exercise, or defer the
+session) under hard safety guardrails. The chosen action and reasons for
+choosing it are read off the decision trace.
+
+Scientific knowledge enters through an expert-editable declarative knowledge base
+(KB) that encodes constraints, interaction modulations, and decay
+kinetics as structural priors. This is declarative data that domain
+experts can edit without touching the inference engine; updating the KB updates
+the science without changing the underlying machinery.
+
+Personalisation operates through maintaining population and personal distributions over
+each physiological parameter. These include sleep need, recovery slope, per-muscle
+fatigue decay rates, HRV, resting-heart-rate baselines, and menstrual cycle
+sensitivity.
+
+Sparse individual logs borrow strength from the population prior, with personal
+estimates designed to depart from it as data accumulate~\cite{gelman2007data}; the
+architecture also provides for principled adaptation after abrupt physiological
+shifts such as injury or illness without a user-set flag. These personalisation
+dynamics are benchmarked in simulation against ground truth
+(Section~\ref{sec:results-estimators}); validation on longitudinal real-user data
+is left to future work.
+
+Attribution is computed over the set of factors from the decision trace. A
+template fills from the decision trace and renders the explanation into
+language. Because the template is a pure renderer with no decision authority, it
+cannot hallucinate a reason absent from the trace.
+
+The aim is a system that is interpretable by construction, knowledge-constrained,
+and hierarchically personalised, with explanations faithful by construction; the
+data-efficiency benefit of this personalisation in the sparse-data regime remains
+to be validated empirically. Methodological detail is provided in
+Chapter~\ref{ch:methodology}.
+
+\section{Contributions}
+
+This work makes four contributions:
+\begin{enumerate}
+
+\item An interpretable-by-construction, knowledge-driven recommender whose
+explanations are read off the decision trace.
+
+\item Personalisation from sparse data, using population-level priors to support
+the system while individual estimates are still being learned. The mechanism is
+implemented and benchmarked in simulation against ground truth; validation on real
+users is left to future work.
+
+\item A proof-of-concept implementation of the system, implemented as a backend
+API for a user-facing fitness app delivering daily personalised recommendations and explanations.
+
+\item An empirical evaluation on synthetic personas, systematic scenario sweeps,
+component-level estimator benchmarks, and a comparison against a fair black-box
+baseline and an oracle skyline,
+demonstrating that the engine produces contextually appropriate per-exercise
+adjustments, that direct cycle-phase modulation adds independent explanatory
+weight for well-rested users, and that the MSS constraint produces faithful,
+parsimonious explanations across a range of biometric states.
+\end{enumerate}

@@ -1,0 +1,353 @@
+\begin{thebibliography}{10}
+
+\bibitem{rudin2019stop}
+Cynthia Rudin.
+\newblock Stop explaining black box machine learning models for high stakes decisions and use interpretable models instead.
+\newblock {\em Nature Machine Intelligence}, 1(5):206--215, 2019.
+
+\bibitem{mittelstadt2019explaining}
+Brent Mittelstadt, Chris Russell, and Sandra Wachter.
+\newblock Explaining explanations in {AI}.
+\newblock In {\em Proceedings of the Conference on Fairness, Accountability, and Transparency}, pages 279--288, 2019.
+
+\bibitem{garcia2015comprehensive}
+Javier Garc{\'\i}a and Fernando Fern{\'a}ndez.
+\newblock A comprehensive survey on safe reinforcement learning.
+\newblock {\em Journal of Machine Learning Research}, 16(1):1437--1480, 2015.
+
+\bibitem{adebayo2018sanity}
+Julius Adebayo, Justin Gilmer, Michael Muelly, Ian Goodfellow, Moritz Hardt, and Been Kim.
+\newblock Sanity checks for saliency maps.
+\newblock In {\em Advances in Neural Information Processing Systems}, volume~31, 2018.
+
+\bibitem{gelman2007data}
+Andrew Gelman and Jennifer Hill.
+\newblock {\em Data Analysis Using Regression and Multilevel/Hierarchical Models}.
+\newblock Cambridge University Press, 2007.
+
+\bibitem{hidasi2016session}
+Bal{\'a}zs Hidasi, Alexandros Karatzoglou, Linas Baltrunas, and Domonkos Tikk.
+\newblock Session-based recommendations with recurrent neural networks.
+\newblock In {\em International Conference on Learning Representations}, 2016.
+
+\bibitem{chen2019topk}
+Minmin Chen, Alex Beutel, Paul Covington, Sagar Jain, Francois Belletti, and Ed~H Chi.
+\newblock Top-k off-policy correction for a {REINFORCE} recommender system.
+\newblock In {\em Proceedings of the 12th ACM International Conference on Web Search and Data Mining}, pages 456--464, 2019.
+
+\bibitem{ribeiro2016should}
+Marco~Tulio Ribeiro, Sameer Singh, and Carlos Guestrin.
+\newblock {``Why Should I Trust You?''}: Explaining the predictions of any classifier.
+\newblock In {\em Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining}, pages 1135--1144, 2016.
+
+\bibitem{lundberg2017unified}
+Scott~M Lundberg and Su-In Lee.
+\newblock A unified approach to interpreting model predictions.
+\newblock In {\em Advances in Neural Information Processing Systems}, volume~30, 2017.
+
+\bibitem{doshivelez2017rigorous}
+Finale Doshi-Velez and Been Kim.
+\newblock Towards a rigorous science of interpretable machine learning.
+\newblock {\em arXiv preprint arXiv:1702.08608}, 2017.
+
+\bibitem{sutton1998reinforcement}
+Richard~S Sutton and Andrew~G Barto.
+\newblock {\em Reinforcement learning: An introduction}, volume~1.
+\newblock MIT press Cambridge, 1998.
+
+\bibitem{bellman1957dynamic}
+Richard Bellman.
+\newblock Dynamic programming.
+\newblock 1957.
+
+\bibitem{mnih2013playing}
+Volodymyr Mnih, Koray Kavukcuoglu, and David Silver.
+\newblock Playing atari with deep reinforcement learning.
+\newblock {\em arXiv preprint arXiv:1312.5602}, 2013.
+
+\bibitem{tewari2017ads}
+Ambuj Tewari and Susan~A Murphy.
+\newblock From ads to interventions: contextual bandits in mobile health.
+\newblock {\em Mobile Health: Sensors, Analytic Methods, and Applications}, pages 495--517, 2017.
+
+\bibitem{schulman2017proximal}
+John Schulman, Filip Wolski, Prafulla Dhariwal, Alec Radford, and Oleg Klimov.
+\newblock Proximal policy optimization algorithms.
+\newblock {\em arXiv preprint arXiv:1707.06347}, 2017.
+
+\bibitem{altman1999constrained}
+Eitan Altman.
+\newblock {\em Constrained {M}arkov Decision Processes}.
+\newblock Chapman and Hall/CRC, 1999.
+
+\bibitem{ng1999policy}
+Andrew~Y Ng, Daishi Harada, and Stuart Russell.
+\newblock Policy invariance under reward transformations: Theory and application to reward shaping.
+\newblock {\em International conference on machine learning}, 99:278--287, 1999.
+
+\bibitem{langford2008epoch}
+John Langford and Tong Zhang.
+\newblock The epoch-greedy algorithm for multi-armed bandits with side information.
+\newblock {\em Advances in neural information processing systems}, 21, 2008.
+
+\bibitem{li2010contextual}
+Lihong Li, Wei Chu, John Langford, and Robert~E Schapire.
+\newblock A contextual-bandit approach to personalized news recommendation.
+\newblock {\em Proceedings of the 19th international conference on World wide web}, pages 661--670, 2010.
+
+\bibitem{thompson1933likelihood}
+William~R Thompson.
+\newblock On the likelihood that one unknown probability exceeds another in view of the evidence of two samples.
+\newblock {\em Biometrika}, 25(3-4):285--294, 1933.
+
+\bibitem{agrawal2013thompson}
+Shipra Agrawal and Navin Goyal.
+\newblock Thompson sampling for contextual bandits with linear payoffs.
+\newblock {\em International conference on machine learning}, pages 127--135, 2013.
+
+\bibitem{rabbi2015mybehavior}
+Mashfiqui Rabbi, Min~Hane Aung, Mi~Zhang, and Tanzeem Choudhury.
+\newblock {MyBehavior}: automatic personalized health feedback from user behaviors and preferences using smartphones.
+\newblock {\em Proceedings of the 2015 ACM International Joint Conference on Pervasive and Ubiquitous Computing}, pages 707--718, 2015.
+
+\bibitem{ie2019reinforcement}
+Eugene Ie, Vihan Jain, Jing Wang, Sanmit Narvekar, Ritesh Agarwal, Rui Wu, Heng-Tze Cheng, Morgane Lustman, Vince Gatto, Paul Covington, et~al.
+\newblock Reinforcement learning for slate-based recommender systems: A tractable decomposition and practical methodology.
+\newblock In {\em Proceedings of the 28th International Joint Conference on Artificial Intelligence}, pages 2592--2599, 2019.
+
+\bibitem{lundberg2020local}
+Scott~M Lundberg, Gabriel Erion, Hugh Chen, Alex DeGrave, Jordan~M Prutkin, Bala Nair, Ronit Katz, Jonathan Himmelfarb, Nisha Bansal, and Su-In Lee.
+\newblock From local explanations to global understanding with explainable {AI} for trees.
+\newblock {\em Nature Machine Intelligence}, 2(1):56--67, 2020.
+
+\bibitem{chen2022explaining}
+Hugh Chen, Scott~M Lundberg, and Su-In Lee.
+\newblock Explaining a series of models by propagating {Shapley} values.
+\newblock {\em Nature Communications}, 13:4512, 2022.
+
+\bibitem{jacovi2020faithfully}
+Alon Jacovi and Yoav Goldberg.
+\newblock Towards faithfully interpretable {NLP} systems: How should we define and evaluate faithfulness?
+\newblock In {\em Proceedings of the 58th Annual Meeting of the Association for Computational Linguistics}, pages 4198--4205, 2020.
+
+\bibitem{hooker2019benchmark}
+Sara Hooker, Dumitru Erhan, Pieter-Jan Kindermans, and Been Kim.
+\newblock A benchmark for interpretability methods in deep neural networks.
+\newblock In {\em Advances in Neural Information Processing Systems}, volume~32, 2019.
+
+\bibitem{lipton2018mythos}
+Zachary~C Lipton.
+\newblock The mythos of model interpretability.
+\newblock {\em Communications of the ACM}, 61(10):36--43, 2018.
+
+\bibitem{resnick1997recommender}
+Paul Resnick and Hal~R Varian.
+\newblock Recommender systems.
+\newblock {\em Communications of the ACM}, 40(3):56--58, 1997.
+
+\bibitem{koren2009matrix}
+Yehuda Koren, Robert~M Bell, and Chris Volinsky.
+\newblock Matrix factorization techniques for recommender systems.
+\newblock {\em Computer}, 42(8):30--37, 2009.
+
+\bibitem{rendle2012bpr}
+Steffen Rendle, Christoph Freudenthaler, Zeno Gantner, and Lars Schmidt-Thieme.
+\newblock {BPR}: Bayesian personalized ranking from implicit feedback.
+\newblock In {\em Proceedings of the 25th Conference on Uncertainty in Artificial Intelligence}, pages 452--461, 2009.
+
+\bibitem{adomavicius2005toward}
+Gediminas Adomavicius and Alexander Tuzhilin.
+\newblock Toward the next generation of recommender systems: a survey of the state-of-the-art and possible extensions.
+\newblock {\em IEEE Transactions on Knowledge and Data Engineering}, 17(6):734--749, 2005.
+
+\bibitem{lika2014facing}
+Blerina Lika, Kostas Kolomvatsos, and Stathes Hadjiefthymiades.
+\newblock Facing the cold start problem in recommender systems.
+\newblock {\em Expert Systems with Applications}, 41(4):1915--1931, 2014.
+
+\bibitem{zhang2019warm}
+Chicheng Zhang, Alekh Agarwal, Hal Daumé~III, John Langford, and Sahand Negahban.
+\newblock Warm-starting contextual bandits: Robustly combining supervised and bandit feedback.
+\newblock {\em International conference on machine learning}, pages 7435--7444, 2019.
+
+\bibitem{burke2000knowledge}
+Robin Burke.
+\newblock Knowledge-based recommender systems.
+\newblock In Allen Kent, editor, {\em Encyclopedia of Library and Information Systems}, volume~69, pages 175--186. Marcel Dekker, 2000.
+
+\bibitem{felfernig2015constraint}
+Alexander Felfernig and Robin Burke.
+\newblock Constraint-based recommender systems: Technologies and research issues.
+\newblock In Francesco Ricci, Lior Rokach, and Bracha Shapira, editors, {\em Recommender Systems Handbook}. Springer, 2nd edition, 2015.
+
+\bibitem{uta2024knowledgebased}
+Marius Uta, Alexander Felfernig, Viet-Man Le, Thi Ngoc~Trang Tran, David Garber, Seda Lubos, and Thomas Burgstaller.
+\newblock Knowledge-based recommender systems: overview and research directions.
+\newblock {\em Frontiers in Big Data}, 7:1304439, 2024.
+
+\bibitem{zhang2020explainable}
+Yongfeng Zhang and Xu~Chen.
+\newblock Explainable recommendation: {A} survey and new perspectives.
+\newblock {\em Foundations and Trends in Information Retrieval}, 14(1):1--101, 2020.
+
+\bibitem{letham2015interpretable}
+Benjamin Letham, Cynthia Rudin, Tyler~H McCormick, and David Madigan.
+\newblock Interpretable classifiers using rules and {Bayesian} analysis: building a better stroke prediction model.
+\newblock {\em Annals of Applied Statistics}, 9(3):1350--1371, 2015.
+
+\bibitem{lou2012intelligible}
+Yin Lou, Rich Caruana, and Johannes Gehrke.
+\newblock Intelligible models for classification and regression.
+\newblock In {\em Proceedings of the 18th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining}, pages 150--158, 2012.
+
+\bibitem{lou2013accurate}
+Yin Lou, Rich Caruana, Johannes Gehrke, and Giles Hooker.
+\newblock Accurate intelligible models with pairwise interactions.
+\newblock In {\em Proceedings of the 19th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining}, pages 623--631, 2013.
+
+\bibitem{agarwal2021neural}
+Rishabh Agarwal, Levi Melnick, Nicholas Frosst, Xuezhou Zhang, Ben Lengerich, Rich Caruana, and Geoffrey~E Hinton.
+\newblock Neural additive models: interpretable machine learning with neural nets.
+\newblock In {\em Advances in Neural Information Processing Systems}, volume~34, pages 4699--4711, 2021.
+
+\bibitem{chang2022nodegam}
+Chun-Hao Chang, Rich Caruana, and Anna Goldenberg.
+\newblock {NODE-GAM}: neural generalized additive model for interpretable deep learning.
+\newblock In {\em International Conference on Learning Representations}, 2022.
+
+\bibitem{gupta2016monotonic}
+Maya Gupta, Andrew Cotter, Jan Pfeifer, Konstantin Voevodski, Kevin Canini, Alexander Mangylov, Wojciech Moczydlowski, and Alexander van Esbroeck.
+\newblock Monotonic calibrated interpolated look-up tables.
+\newblock {\em Journal of Machine Learning Research}, 17(109):1--47, 2016.
+
+\bibitem{buchanan1984rule}
+Bruce~G Buchanan and Edward~H Shortliffe.
+\newblock {\em Rule-Based Expert Systems: The {MYCIN} Experiments of the Stanford Heuristic Programming Project}.
+\newblock Addison-Wesley, 1984.
+
+\bibitem{gelman2013bayesian}
+Andrew Gelman, John~B Carlin, Hal~S Stern, David~B Dunson, Aki Vehtari, and Donald~B Rubin.
+\newblock {\em Bayesian Data Analysis}.
+\newblock Chapman and Hall/CRC, 3 edition, 2013.
+
+\bibitem{durbin2012time}
+James Durbin and Siem~Jan Koopman.
+\newblock {\em Time Series Analysis by State Space Methods}.
+\newblock Oxford University Press, 2 edition, 2012.
+
+\bibitem{kalman1960new}
+Rudolf~E Kalman.
+\newblock A new approach to linear filtering and prediction problems.
+\newblock {\em Transactions of the ASME -- Journal of Basic Engineering}, 82(D):35--45, 1960.
+
+\bibitem{adams2007bayesian}
+Ryan~Prescott Adams and David J.~C. MacKay.
+\newblock Bayesian online changepoint detection.
+\newblock {\em arXiv preprint arXiv:0710.3742}, 2007.
+
+\bibitem{shapley1953value}
+Lloyd~S Shapley.
+\newblock A value for $n$-person games.
+\newblock In Harold~W Kuhn and Albert~W Tucker, editors, {\em Contributions to the Theory of Games, Volume~{II}}, pages 307--317. Princeton University Press, 1953.
+
+\bibitem{deyoung2020eraser}
+Jay DeYoung, Sarthak Jain, Nazneen~Fatema Rajani, Eric Lehman, Caiming Xiong, Richard Socher, and Byron~C. Wallace.
+\newblock {ERASER}: {A} benchmark to evaluate rationalized {NLP} models.
+\newblock In {\em Proceedings of the 58th Annual Meeting of the Association for Computational Linguistics}, pages 4443--4458, 2020.
+
+\bibitem{buchheit2014monitoring}
+Martin Buchheit.
+\newblock Monitoring training status with {HR} measures: do all roads lead to {Rome}?
+\newblock {\em Frontiers in Physiology}, 5:73, 2014.
+
+\bibitem{vesterinen2022hrv}
+Ville Vesterinen, Ari Nummela, Ida Heikura, Timo Laine, Esa Hynynen, Javier Botella, and Keijo H{\"a}kkinen.
+\newblock Heart rate variability-guided training in professional runners: effects on performance and vagal modulation.
+\newblock {\em Physiology \& Behavior}, 244:113645, 2022.
+
+\bibitem{manresarocamora2021hrv}
+Agust{\'i}n Manresa-Rocamora, Jos{\'e}~Manuel Sarabia, Alejandro Javaloyes, Andrew~A Flatt, and Manuel Moya-Ram{\'o}n.
+\newblock Heart rate variability-guided training for enhancing cardiac-vagal modulation, aerobic fitness, and endurance performance: a methodological systematic review with meta-analysis.
+\newblock {\em International Journal of Environmental Research and Public Health}, 18(19):10299, 2021.
+
+\bibitem{saw2016monitoring}
+Anna~E Saw, Luana~C Main, and Paul~B Gastin.
+\newblock Monitoring the athlete training response: subjective self-reported measures trump commonly used objective measures: a systematic review.
+\newblock {\em British Journal of Sports Medicine}, 50(5):281--291, 2016.
+
+\bibitem{charest2020sleep}
+Jonathan Charest and Michael~A. Grandner.
+\newblock Sleep and athletic performance: Impacts on physical performance, mental performance, injury risk and recovery, and mental health.
+\newblock {\em Sleep Medicine Clinics}, 15(1):41--57, 2020.
+
+\bibitem{borg1982psychophysical}
+Gunnar A~V Borg.
+\newblock Psychophysical bases of perceived exertion.
+\newblock {\em Medicine \& Science in Sports \& Exercise}, 14(5):377--381, 1982.
+
+\bibitem{gabbett2016training}
+Tim~J Gabbett.
+\newblock The training--injury prevention paradox: should athletes be training smarter and harder?
+\newblock {\em British Journal of Sports Medicine}, 50(5):273--280, 2016.
+
+\bibitem{soligard2016how}
+Torbjorn Soligard, Martin Schwellnus, Juan-Manuel Alonso, Roald Bahr, Benjamin Clarsen, H~Paul Dijkstra, Tim Gabbett, Michael Gleeson, Martin Hagglund, Mark~R Hutchinson, et~al.
+\newblock How much is too much? ({Part~1}) {International Olympic Committee} consensus statement on load in sport and risk of injury.
+\newblock {\em British Journal of Sports Medicine}, 50(17):1030--1041, 2016.
+
+\bibitem{mujika2000detraining}
+I{\~n}igo Mujika and Sabino Padilla.
+\newblock Detraining: loss of training-induced physiological and performance adaptations. {Part~I}: short term insufficient training stimulus.
+\newblock {\em Sports Medicine}, 30(2):79--87, 2000.
+
+\bibitem{morton2018systematic}
+Robert~W Morton, Kevin~T Murphy, Sean~R McKellar, Brad~J Schoenfeld, Menno Henselmans, Eric Helms, Alan~A Aragon, Michaela~C Devries, Laura Banfield, James~W Krieger, and Stuart~M Phillips.
+\newblock A systematic review, meta-analysis and meta-regression of the effect of protein supplementation on resistance training-induced gains in muscle mass and strength in healthy adults.
+\newblock {\em British Journal of Sports Medicine}, 52(6):376--384, 2018.
+
+\bibitem{jansedejonge2003effects}
+Xanne A~K Janse~de Jonge.
+\newblock Effects of the menstrual cycle on exercise performance.
+\newblock {\em Sports Medicine}, 33(11):833--851, 2003.
+
+\bibitem{mcnulty2020effects}
+Kelly~L McNulty, Kirsty~J Elliott-Sale, Eimear Dolan, Paul~A Swinton, Paul Ansdell, Stuart Goodall, Kevin Thomas, and Kirsty~M Hicks.
+\newblock The effects of menstrual cycle phase on exercise performance in eumenorrheic women: a systematic review and meta-analysis.
+\newblock {\em Sports Medicine}, 50(10):1813--1827, 2020.
+
+\bibitem{elliottSale2021methodological}
+Kirsty~J Elliott-Sale, Clare~L Minahan, Xanne A K~J de~Jonge, Kathryn~E Ackerman, Sarianna Sipil{\"a}, Naama~W Constantini, Constance~M Lebrun, and Anthony~C Hackney.
+\newblock Methodological considerations for studies in sport and exercise science with women as participants: a working guide for standards of practice for research on women.
+\newblock {\em Sports Medicine}, 51(5):843--861, 2021.
+
+\bibitem{colenosemple2023menstrual}
+Lauren~M. Colenso-Semple, Alexander~C. D'Souza, Ryley Guzman, and Stuart~M. Phillips.
+\newblock Current evidence shows no influence of women's menstrual cycle phase on acute strength performance or adaptations to resistance exercise training.
+\newblock {\em Frontiers in Sports and Active Living}, 5:1054542, 2023.
+
+\bibitem{shcherbina2017accuracy}
+Anna Shcherbina, C~Mikael Mattsson, Daryl Waggott, Heather Salisbury, Jeffrey~W Christle, Trevor Hastie, Matthew~T Wheeler, and Euan~A Ashley.
+\newblock Accuracy in wrist-worn, sensor-based measurements of heart rate and energy expenditure in a diverse cohort.
+\newblock {\em Journal of Personalized Medicine}, 7(2):3, 2017.
+
+\bibitem{chinoy2021performance}
+Evan~D Chinoy, Joseph~A Cuellar, Kirbie~E Huwa, Joshua~T Jameson, Chloe~H Watson, Sara~C Bessman, David~A Hirsch, Andrew~D Cooper, Sean P~A Drummond, and Rachel~R Markwald.
+\newblock Performance of seven consumer sleep-tracking devices compared with polysomnography.
+\newblock {\em Sleep}, 44(5):zsaa291, 2021.
+
+\bibitem{miller2022validation}
+David~J. Miller, Charli Sargent, and Gregory~D. Roach.
+\newblock A validation of six wearable devices for estimating sleep, heart rate and heart rate variability in healthy adults.
+\newblock {\em Sensors}, 22(16):6317, 2022.
+
+\bibitem{khosravi2012learning}
+Mehran Khosravi, S.~M. Sadooghi-Alvandi, Mykola Pechenizkiy, and Kurt Driessens.
+\newblock Learning from sparse data by exploiting monotonicity constraints.
+\newblock In {\em Proceedings of the 28th Conference on Uncertainty in Artificial Intelligence}, pages 435--444, 2012.
+
+\bibitem{bosschieter2025groups}
+Tom Bosschieter, Alexander H{"a}gele, Johannes Grabmair, Przemyslaw Biecek, and Giuseppe Casalicchio.
+\newblock The most important features in generalized additive models might be groups of features.
+\newblock {\em arXiv preprint arXiv:2506.19937}, 2025.
+
+\end{thebibliography}

@@ -1,0 +1,608 @@
+The reliable fitness recommendation system being proposed should aim to satisfy the following four properties:
+\begin{enumerate}
+\item It must be interpretable by construction: its explanations must be direct
+readouts of the computation, not post-hoc approximations generated alongside a black-box decision.
+\item It must personalise from the sparse per-user data a realistic deployment
+horizon provides, without an extended burn-in period lacking any principled basis for its suggestions.
+\item It must ground every recommendation in accepted sports science throughout
+operation. This is in contrast to systems that only encode knowledge at
+initialisation, where it might be overwritten by reward-signal fine-tuning.
+\item It must operate without exploration risk: the health setting tolerates
+essentially none of the injury-risking probes a learning-based system needs to improve its policy.
+\end{enumerate}
+
+These properties are in tension. Methods such as deep neural recommenders,
+reinforcement learning, and contextual bandits achieve accurate personalisation,
+but at the cost of interpretability, exploration safety, or both. Those that achieve
+intrinsic interpretability (rule-based systems, declarative knowledge
+bases) do so at the cost of personalisation beyond what a population-level
+prior can supply. No single existing approach closes all four gaps.
+
+%% =========================================================
+\section{Black-Box Candidate Approaches}
+\label{sec:bg-blackbox}
+%% =========================================================
+
+\subsection{Deep Neural Recommenders and Predictors}
+\label{sec:bg-dnn}
+
+Deep neural networks underpin most personalised recommendations
+on contemporary platforms. Embedding-based collaborative-filtering models,
+two-tower networks, and neural ranking architectures learn complex non-linear
+preference structures from millions of interactions, and sequential models such as
+GRU-based recommenders~\cite{hidasi2016session} extend this to session-level context.
+On datasets with abundant interaction logs, these models achieve state-of-the-art
+accuracy~\cite{chen2019topk}.
+
+Against the four requirements, deep neural predictors fail on three counts. First,
+they are opaque: inference passes through millions of parameters,
+with no mechanism for mapping intermediate state to interpretable concepts.
+Post-hoc methods such as LIME~\cite{ribeiro2016should} and
+SHAP~\cite{lundberg2017unified} approximate the model's reasoning after the
+fact~\cite{doshivelez2017rigorous}, but the approximation is not
+the model; Rudin et al. argue that such explanations carry no guarantee of
+faithfulness and that the right remedy is interpretability by
+construction~\cite{rudin2019stop}. Second, deep models require dense interaction histories:
+recovering a user's preference structure from gradient updates on a large network
+demands many labelled examples per user. For a person training three to five times per week,
+this means weeks of blind operation with
+no principled basis for recommendations beyond population-level trends. Third, deep
+networks have no native mechanism for incorporating sports-science knowledge: expert guidance
+can label pre-training data, but once fine-tuning on user feedback begins, the
+encoded knowledge is baked into undifferentiated weight matrices and can be overwritten.
+
+\subsection{Full Reinforcement Learning}
+\label{sec:bg-fullrl}
+
+Reinforcement learning formulates sequential decision-making as a Markov Decision Process and
+learns a policy that maximises cumulative expected reward~\cite{sutton1998reinforcement,bellman1957dynamic}.
+Modern deep RL~\cite{mnih2013playing} extends this to
+high-dimensional state and action spaces, and a growing literature explores RL for sequential
+health intervention and mobile coaching~\cite{tewari2017ads}.
+
+The structural mismatch with the problem here is fundamental. Each fitness
+prescription is a single-step decision: today's recommendation is observed
+tomorrow, with no multi-step credit-assignment chain within the recommendation itself.
+Deploying Bellman backup machinery on a single-step problem buys nothing and exacts a severe
+sample-complexity cost: policy-gradient methods routinely require $10^5$--$10^6$ environment
+interactions to converge~\cite{schulman2017proximal}, far beyond what any individual user can supply over a realistic
+deployment horizon.
+
+Safe exploration is a second, deeper problem. In a health setting the exploration budget is
+essentially zero: an RL agent prescribing an overload week to probe its reward surface
+risks injury regardless of how that exploration is motivated. The safe-RL literature
+acknowledges this~\cite{garcia2015comprehensive}: unconstrained RL
+is inappropriate when safety violations are irreversible. Constrained-MDP and reward-shaping
+approaches~\cite{altman1999constrained,ng1999policy} can add safety layers, but
+reintroduce the interpretability problem: the learned policy remains a black box, and the
+explanation for a safe-RL decision combines the reward signal and the constraint
+Lagrangian multiplier, neither grounded in sports science.
+
+\subsection{Contextual Bandits}
+\label{sec:bg-bandits}
+
+Contextual bandits~\cite{langford2008epoch,li2010contextual} occupy the natural regime for
+this problem: single-step decisions under uncertainty, where the optimal action depends on
+an observed side-information vector. Thompson Sampling~\cite{thompson1933likelihood,agrawal2013thompson}
+and LinUCB~\cite{li2010contextual} achieve regret bounds of $\tilde{O}(d^{3/2}\sqrt{T})$ and
+$\tilde{O}(d\sqrt{T})$ respectively in the linear-reward setting, where
+a few dozen interactions per user can yield a useful policy. Under a linear reward model
+the per-arm coefficient posterior is conjugate and the coefficients are
+inspectable: one can read off which context features drove the recommended action. Bandits have
+been applied to mobile-health coaching~\cite{tewari2017ads,rabbi2015mybehavior} and sequential
+recommendation~\cite{ie2019reinforcement}.
+
+Evaluated against the four requirements, bandits are the closest fit among adaptive
+methods but fail on two connected counts.
+
+\paragraph{Science grounding.} A bandit recommends an action because its
+learned coefficients, which are updated from a behavioural reward signal such as session-completion
+rate or load tolerance, favour it. This is not a sports-science reason. The
+coefficient for \textsc{sleep\textunderscore{}debt} may be positive or negative depending on
+whatever reward proxy is available, independently of what the physiology prescribes. When the
+two disagree, the explanation is the coefficients, not the science: an examiner or
+coach who asks \emph{why} receives a statistical answer, not a physiological one.
+
+\paragraph{Faithfulness under override.} A safety constraint that overrides the bandit's
+recommendation at decision time creates a mismatch between the decision mechanism and any
+explanation derived from the policy weights: the weights predicted one action, the constraint
+enforced another, and citing the weights as the explanation is an attribution lie. This is a
+structural consequence of separating decision logic from explanation logic, which any
+black-box policy with a safety overlay inherits.
+
+These failures motivate a decision mechanism whose explanation is a direct readout
+of the computation, rather than a post-hoc projection of learned parameters.
+
+\subsection{Post-Hoc Explainability}
+\label{sec:bg-posthoc}
+
+The XAI literature proposes numerous techniques that attach explanations to black-box models
+after training. LIME~\cite{ribeiro2016should} locally approximates any model with a linear
+surrogate and reads attributions off its coefficients. SHAP~\cite{lundberg2017unified}
+uses Shapley values to apportion a prediction among input features model-agnostically,
+and has been extended to tree ensembles~\cite{lundberg2020local} and composed model
+pipelines~\cite{chen2022explaining}. Saliency maps and gradient-based methods form a separate
+family for image and sequence models.
+
+The central limitation of all post-hoc methods, identified by Jacovi and
+Goldberg~\cite{jacovi2020faithfully}, is that an explanation generated \emph{alongside} a
+prediction is only as faithful as the approximation it relies on: a LIME surrogate is not the
+model, and a SHAP value computed under the marginal-independence assumption is not the true
+Shapley value of the model's computation. Hooker et al.~\cite{hooker2019benchmark} show
+empirically that widely used attribution methods can score well on visual plausibility
+benchmarks whilst failing the harder test of identifying which features, when
+removed, most damage model performance. A complementary randomisation test from Adebayo et
+al.~\cite{adebayo2018sanity} shows that several popular gradient-based saliency methods
+produce outputs statistically indistinguishable from those of a fully randomised
+network, so the maps can be independent of both the learned parameters and the
+data labels. Lipton catalogues the confusion between
+\emph{simulatability}, \emph{decomposability}, and genuine \emph{transparency} that lets
+superficially interpretable-looking explanations paper over opaque reasoning~\cite{lipton2018mythos}.
+
+Post-hoc explainability is therefore a second-order fix for a first-order problem. If the
+decision logic is not inherently transparent, an approximate explanation extends
+interpretability \emph{in appearance} without extending it \emph{in fact}. If faithfulness is
+required, interpretability must be achieved by construction, not by post-hoc approximation.
+
+%% =========================================================
+\section{Recommender Systems}
+\label{sec:bg-recommenders}
+%% =========================================================
+
+\subsection{Collaborative Filtering, Matrix Factorisation, and Content-Based Methods}
+\label{sec:bg-cf}
+
+Recommender systems formalise the problem of suggesting items to users; the field's
+thirty-year development provides the conceptual backdrop for this work.
+Collaborative filtering~\cite{resnick1997recommender}, the original paradigm, exploits
+similarity between users or items inferred from interaction logs. Matrix
+factorisation~\cite{koren2009matrix} generalises this to latent factor models and became
+dominant after the Netflix Prize; Bayesian Personalised Ranking~\cite{rendle2012bpr}
+extended the framework to implicit feedback. Content-based filtering augments interaction data
+with item-feature descriptors. A survey by Adomavicius and
+Tuzhilin~\cite{adomavicius2005toward} identifies the two structural limitations that recur throughout: dependence on dense
+interaction histories, and an assumption that user preferences are approximately stationary.
+
+Both fail in the fitness domain. A user's training tolerance and recovery capacity
+change over weeks as adaptation accumulates; a model that fits a stable latent preference vector
+and freezes it cannot track these dynamics. And the interaction history is sparse by
+construction: each user produces at most one labelled training
+session per day, yet meaningful personalisation is required from the first.
+
+\subsection{Context-Aware and Sequential Recommendation}
+\label{sec:bg-sequential}
+
+Context-aware models extend classical CF with side-information vectors at recommendation
+time~\cite{adomavicius2005toward}. Sequential models go further, capturing temporal
+dependencies: Markov-chain approaches model transitions between item
+states, while recurrent neural recommenders such as GRU4Rec~\cite{hidasi2016session} learn
+session-level dynamics end-to-end. These advances improve accuracy where
+interaction sequences are long and dense; they do not address data sparsity
+and inherit the opacity of the underlying neural architectures.
+
+\subsection{Cold Start and Data Sparsity}
+\label{sec:bg-coldstart}
+
+Cold-start~\cite{lika2014facing} is the recommender-systems framing of the sparse per-user
+data problem. When a new user arrives with no interaction history, collaborative methods
+fall back to population-level defaults. Proposed
+mitigations such as content-based fallback, social-graph priors, and demographic
+similarity~\cite{lika2014facing} relocate the data requirement rather than removing it.
+Warm-starting a learned model on synthetic data generated from expert rules is one principled
+alternative~\cite{zhang2019warm}, but it again requires the underlying model to be learned
+rather than derived. Cold-start thus motivates using a population-level scientific
+prior from day one and personalising from it as data arrive. This is exactly the
+Bayesian formulation of the personalisation problem.
+
+\subsection{Knowledge-Based and Explainable Recommendation}
+\label{sec:bg-kbrs}
+
+Knowledge-based recommender systems~\cite{burke2000knowledge,felfernig2015constraint,uta2024knowledgebased} take a
+different approach: rather than inferring preferences from interaction data, they encode domain
+knowledge about items and users as constraints or rules, and identify recommendations that
+satisfy them. Case-based and constraint-based recommenders~\cite{uta2024knowledgebased}
+are particularly natural when items are complex (e.g.\ a training plan has many interdependent
+attributes), data are sparse, and safety properties must hold. The trade-off is that a
+purely rule-based system cannot adapt to individual differences: the rules apply uniformly to
+all users, with no mechanism to discover that a particular user recovers faster or
+slower than the population average.
+
+Explainable recommendation extends classical RS research by asking that systems account for
+their suggestions. Reviews note that most XRS approaches layer
+post-hoc explanation modules onto otherwise opaque recommendation
+models~\cite{zhang2020explainable}: the explanation is generated separately from the
+recommendation and is therefore vulnerable to the faithfulness failures identified in
+Section~\ref{sec:bg-posthoc}. Knowledge-based systems are the natural exception: because the
+recommendation is derived from explicit rules, the rule trace is a faithful explanation by
+construction. The challenge is combining this intrinsic interpretability with the
+personalisation that pure rule systems cannot provide.
+
+%% =========================================================
+\section{The Chosen Approach: Technical Deep Dive}
+\label{sec:bg-chosen}
+%% =========================================================
+
+No existing family closes the gap identified above. The following subsections establish the literature
+foundations for each technical component of the approach developed in this work.
+
+\subsection{Intrinsically Interpretable Models}
+\label{sec:bg-glassbox}
+
+A model is intrinsically interpretable (or glass-box) if its decision process is
+transparent by construction: the explanation is a direct readout of the computation, not a
+post-hoc approximation of it~\cite{rudin2019stop,doshivelez2017rigorous}. Several families
+achieve this.
+
+\paragraph{Rule lists and decision sets.} Rule-based classifiers, decision
+lists~\cite{letham2015interpretable}, and decision sets express the policy as an ordered or
+unordered set of condition--action pairs. Each rule is individually inspectable, and the
+policy output decomposes directly into the fired rule(s). The limitation is
+expressiveness: covering the full interaction space requires many rules, and rule induction
+from data is expensive.
+
+\paragraph{Generalised Additive Models (GAMs).} GAMs represent the output as a sum of
+univariate shape functions, one per feature: $\hat{y} = \sum_i f_i(x_i)$. Because each
+$f_i$ is estimated independently, its effect can be visualised as a graph, and any feature's
+contribution to a prediction is simply $f_i(x_i)$. Lou et al.\ showed
+that modern GAMs trained with gradient-boosted shape functions~\cite{lou2012intelligible} match
+black-box ensemble accuracy on many tabular tasks while remaining fully
+interpretable. GA2M~\cite{lou2013accurate} extends the form with selected pairwise interaction
+terms $f_{ij}(x_i, x_j)$, capturing the most important interactions without sacrificing it. Neural variants (NAMs~\cite{agarwal2021neural} and
+NODE-GAM~\cite{chang2022nodegam}) replace the boosted shape functions with neural networks,
+scaling to larger datasets and enabling differentiable training while preserving the additive form.
+
+\paragraph{Monotonic and constraint-based models.} In many scientific domains some
+relationships are known a priori to be monotone: higher fatigue should not increase readiness;
+more sleep debt should not improve recovery. Enforcing such constraints structurally, via linear
+inequality constraints on model parameters, guarantees predictions consistent with
+domain knowledge regardless of training data~\cite{gupta2016monotonic}. The constraint is a
+property of the model, not a post-hoc empirical check.
+
+Chapter~\ref{ch:methodology} develops a system on these principles, deriving its decision policy from declared, scientifically grounded relationships with monotonicity constraints enforced structurally.
+
+\subsection{Knowledge-Based Systems and Declarative Knowledge Representation}
+\label{sec:bg-kb}
+
+The expert-systems tradition provides both the conceptual framework and the engineering
+precedent for declarative knowledge representation. MYCIN~\cite{buchanan1984rule}, the first
+major rule-based medical expert system, showed that complex domain knowledge could be
+expressed as condition--action rules interpreted by a fixed inference engine, and that the
+fired-rule trace constituted a complete and faithful explanation of any conclusion. The
+separation  of the core engine from the knowledge base, whereby generic
+machinery is fixed and domain-specific content is swappable, is the core
+architectural advantage.
+It allows a domain expert can edit the knowledge base without
+understanding the inference mechanism, which need not change when the science is updated.
+
+Knowledge-based recommender systems~\cite{burke2000knowledge,uta2024knowledgebased} apply this
+principle: item constraints, user requirements, and domain relationships are
+encoded explicitly, and the recommender identifies items satisfying them. The
+approach suits domains where data are sparse, items are complex, and
+correctness with respect to domain knowledge matters more than fitting historical
+interaction patterns.
+
+Combining declarative knowledge with learned parameters via informative Bayesian priors extends
+this framework to personalisation. The knowledge base defines a population-level
+prior. This is the
+science's best guess at the average relationship between, i.e., sleep debt and recovery
+which individual data update toward the personal posterior, without discarding the
+science when data are few~\cite{gelman2007data,gelman2013bayesian}. The prior makes the system
+useful from day one, and the update personalises it as data accumulate.
+
+\subsection{Hierarchical Bayesian Personalisation and Partial Pooling}
+\label{sec:bg-hierarch-bayes}
+
+Personalisation from sparse data is a canonical multi-level estimation problem. Fitting
+a separate model per user (\emph{no pooling}) leaves insufficient data
+to identify the parameters reliably; a single population model
+(\emph{complete pooling}) ignores individual variation entirely. Hierarchical Bayesian models
+offer a principled middle ground: individual parameters share a common population-level prior
+(the hyperprior), and inference simultaneously estimates the prior and pulls individual
+estimates toward it by an amount governed by the data~\cite{gelman2007data,gelman2013bayesian}.
+This \emph{partial pooling} or shrinkage is optimal under squared loss when individual
+observations are noisy: individuals with little data borrow strength from the population;
+those with abundant data let their posterior depart from it.
+
+In a fitness context the implication is direct. A user's sleep need, recovery slope,
+and per-muscle fatigue decay rate differ between
+individuals but are not arbitrary: they cluster around informative population means.
+A hierarchical model encodes this explicitly through a global hyperprior on
+the population mean and variance, a per-sex or per-age-group intermediate prior, and a
+personal posterior that starts close to the population and deviates as evidence accumulates.
+Process-noise inflation~\cite{gelman2013bayesian} extends this to non-stationary
+settings: inflating the process noise on a personal parameter lets it re-converge
+quickly after an anomaly such as illness or injury.
+
+\subsection{State-Space Models and Kalman Filtering for Latent Physiological State}
+\label{sec:bg-kalman}
+
+Many physiological quantities relevant to fitness recommendation: sleep need, cumulative
+fatigue, and systemic recovery are latent. These are not directly observed, but inferred
+from noisy measurements over time. The state-space model is the canonical
+framework: a latent state $x_t$ evolves under a process model
+$x_t = F_t x_{t-1} + w_t$ and generates observations $y_t = H_t x_t + v_t$, where $w_t$
+and $v_t$ are process and observation noise respectively~\cite{durbin2012time}.
+
+The Kalman filter~\cite{kalman1960new} is the optimal linear estimator for this model under
+Gaussian assumptions: it maintains a posterior $p(x_t \mid y_{1:t})$ and
+updates it recursively with each new observation via a prediction--correction cycle, the
+gain fusing the historical estimate and the new measurement. The predict step advances the state distribution:
+\begin{equation}
+\hat{x}_{t|t-1} = F_t\hat{x}_{t-1|t-1}, \qquad
+P_{t|t-1} = F_tP_{t-1|t-1}F_t^\top + Q_t,
+\label{eq:kalman-predict}
+\end{equation}
+and the correct step fuses the prediction with the new observation:
+\begin{equation}
+K_t = P_{t|t-1}H_t^\top\!\left(H_tP_{t|t-1}H_t^\top + R_t\right)^{-1}, \quad
+\hat{x}_{t|t} = \hat{x}_{t|t-1} + K_t\!\left(y_t - H_t\hat{x}_{t|t-1}\right),
+\label{eq:kalman-correct}
+\end{equation}
+with posterior covariance $P_{t|t} = (I - K_tH_t)P_{t|t-1}$. When observation noise $R_t$ is large $K_t$ is small and the prediction dominates; when process noise $Q_t$ is large the prior becomes diffuse and the observation dominates. The framework extends naturally to structural time-series models with trend and seasonal components, relevant
+for capturing the circadian and multi-day structure of sleep and fatigue~\cite{durbin2012time}.
+
+Change-point behaviour, such as the acute performance loss and altered sleep-need following
+injury, can be handled by temporarily inflating the process noise for the affected state
+component: the prior becomes diffuse and the filter re-converges quickly to the new regime;
+process-noise inflation is directly applicable to
+athlete monitoring~\cite{adams2007bayesian}.
+
+\subsection{Bayesian Online Change-Point Detection}
+\label{sec:bg-bocpd}
+
+Physiological state does not always change smoothly: an acute injury, illness,
+or detraining period can shift a user's baseline abruptly, so that incremental Kalman corrections re-converge too slowly. Bayesian online change-point detection (BOCPD)~\cite{adams2007bayesian} addresses this by maintaining a posterior over the \emph{run-length} $r_t$ (the time steps since the most recent regime change) updated at each step as
+\begin{equation}
+p(r_t \mid y_{1:t}) \propto p(y_t \mid r_t, y_{1:t-1})\, p(r_t \mid r_{t-1}),
+\label{eq:bocpd}
+\end{equation}
+where the transition term $p(r_t \mid r_{t-1})$ encodes a hazard rate $H$: with probability $H$ the run-length resets to zero (a change point) and with probability $1-H$ it increments. The predictive likelihood $p(y_t \mid r_t, y_{1:t-1})$ is evaluated under the model for the current run-length; a sharp drop in predictive probability shifts posterior mass toward $r_t = 0$, indicating a probable change point.
+
+Coupling BOCPD to a Kalman filter is natural: when the change-point probability is high, the process noise $Q_t$ is transiently inflated, the prior becomes diffuse, the Kalman gain increases, and the filter re-converges within a few observations. Applied to athlete monitoring, a sudden shift in residual streams, for example following injury, triggers the detector, which instructs the associated estimators to forget their current regime quickly.
+
+\subsection{Shapley Attribution and Evaluating Explanation Faithfulness}
+\label{sec:bg-shap}
+
+Given a glass-box decision process over multiple named factors, the attribution problem
+is to assign each a principled share of the credit for a decision.
+Shapley values~\cite{shapley1953value}, from cooperative game theory, provide the unique
+solution satisfying four axioms: \emph{efficiency} (attributions sum to the total output),
+\emph{symmetry} (interchangeable factors receive equal attribution), \emph{dummy} (a factor
+contributing nothing receives zero), and \emph{linearity} (attributions compose across
+additive decompositions of the value function). For a factor set $\Phi$ and value function $\nu: 2^{\Phi}\to\mathbb{R}$, the Shapley value of factor $k$ is
+\begin{equation}
+\varphi_k = \sum_{S\subseteq\Phi\setminus\{k\}}\frac{|S|!\,(|\Phi|-|S|-1)!}{|\Phi|!}\bigl[\nu(S\cup\{k\})-\nu(S)\bigr],
+\label{eq:shapley}
+\end{equation}
+the weighted average of $k$'s marginal contribution across all subsets of the remaining factors. When factors are few --- as over a small set of named physiological signals --- the full sum is tractable without Monte Carlo approximation. Lundberg and Lee~\cite{lundberg2017unified}
+showed that LIME, DeepLIFT, and other popular attribution methods all belong to a
+class of additive feature attributions of which the Shapley value is the unique member
+satisfying the first three axioms jointly; exact computation avoids the Monte Carlo
+approximations SHAP employs for large-feature-space black-box models.
+
+Shapley attribution answers \emph{which factors contributed how much}, but does
+not itself verify the attribution is \emph{correct}. Jacovi and
+Goldberg~\cite{jacovi2020faithfully} formalise faithfulness as requiring that an explanation
+correctly represents the reasoning process, not merely that it is plausible to a reader.
+Hooker et al.~\cite{hooker2019benchmark} operationalise this via the ROAR benchmark: remove
+the features an attribution method identifies as most important, retrain the model, and measure
+the accuracy drop; the better the attribution, the larger the drop. The ERASER benchmark~\cite{deyoung2020eraser} provides a complementary
+operationalisation: an explanation is \emph{sufficient} if the highlighted evidence alone
+yields the correct prediction, and \emph{comprehensive} if removing it degrades performance;
+both criteria are counterfactual and apply directly to glass-box factor attribution.
+
+The analogue for a glass-box system operating over physical factors is a
+\emph{counterfactual ablation test}: if the system attributes a decision primarily to sleep
+debt, then removing the sleep-debt factor (setting it to a neutral baseline) and re-running
+should change the decision. If it does not, the attribution was
+incorrect. This mechanism, where attribution drives the explanation and ablation verifies it,
+uses a single underlying quantity for two purposes and is the evaluation protocol employed in
+this work.
+
+The treatment above assumes the attributed factors are independent; correlated
+inputs introduce a subtlety. When two factors share an underlying cause (i.e., poor
+sleep and elevated resting heart rate both reflecting the same recovery deficit), leave-one-out
+attribution distributes credit between them depending on which is removed first:
+the second removal finds the first has already absorbed much of the variance and receives
+correspondingly less credit. True Shapley attribution averages each factor's marginal contribution
+over all removal orderings, as the axioms require;
+leave-one-out is not an approximation of it in general, and the two can differ
+substantially when inputs are correlated. For the small, named factor sets considered here,
+the correlation structure is known by construction and the divergence is
+bounded by inspection rather than estimated from data. The minimum
+sufficient subset (MSS) constraint introduced in Chapter~\ref{ch:methodology} further
+mitigates this: rather than assigning precise credit shares,
+the evaluation asks whether a minimal subset of factors is jointly sufficient to
+account for the decision. This is a criterion that approximate attributions can satisfy even when
+individual factor shares are imprecise.
+
+%% =========================================================
+\section{Health and Fitness Grounding}
+\label{sec:bg-physiology}
+%% =========================================================
+
+The latent-state model and decision policy must be grounded in accepted sports science. The
+following subsections survey the evidence for each physiological domain encoded in the system.
+
+\subsection{Training Readiness: HRV, Resting Heart Rate, and Sleep}
+\label{sec:bg-hrv}
+
+Heart rate variability (HRV), typically quantified as the root mean square of successive
+R--R interval differences (RMSSD), is the most widely validated non-invasive marker of
+autonomic nervous system status in athletes. A review by
+Buchheit~\cite{buchheit2014monitoring} establishes that the interpretable signal is
+\emph{deviation from personal baseline}, not raw RMSSD: absolute values are confounded by
+fitness level, age, and measurement protocol. HRV suppression relative to a
+rolling personal mean indicates elevated sympathetic tone consistent with insufficient
+recovery.
+
+HRV-guided training (where daily load is adjusted based on morning RMSSD) has been tested in
+randomised controlled trials. Vesterinen et al.~\cite{vesterinen2022hrv} found that an
+eight-week HRV-guided protocol in professional runners allowed significantly more high-intensity
+work than a predefined programme whilst achieving comparable or superior
+adaptations. A meta-analysis~\cite{manresarocamora2021hrv} confirms that
+HRV-guided training outperforms predefined programmes for vagal-modulation indices, with small
+non-significant advantages for VO$_2$max and endurance performance; modest population-level
+effect sizes motivate personalised rather than
+population-level HRV thresholds. Resting heart rate provides a complementary but lower-sensitivity
+readiness signal~\cite{buchheit2014monitoring}.
+
+The subjective wellness scales of perceived fatigue, mood, sleep quality, and muscle soreness
+carry independent information beyond objective biomarkers. Saw et al.~\cite{saw2016monitoring}
+show in a systematic review that self-reported measures have superior sensitivity and
+consistency to objective markers (blood lactate, heart rate) for detecting training-induced
+fatigue. This supports treating session RPE and per-muscle soreness ratings as first-class
+observables rather than noisy proxies, whilst acknowledging their susceptibility to strategic
+misreporting. Sleep is a further independent determinant:
+Charest and Grandner~\cite{charest2020sleep} review clinical evidence that athletes
+habitually under-sleep relative to non-athletes and that sleep restriction increases injury risk
+and impairs recovery independent of training load, making total sleep duration a necessary input
+to any readiness estimate.
+
+\subsection{Training Load: Session RPE and the Acute:Chronic Workload Ratio}
+\label{sec:bg-acwr}
+
+Session RPE, derived from Borg's~\cite{borg1982psychophysical} 6--20 scale combined with
+session duration, gives a single-number estimate of internal training load integrating
+cardiovascular, metabolic, and neuromuscular stress. It is the most widely used load metric,
+with validity against physiological gold standards established across
+multiple sports~\cite{saw2016monitoring}.
+
+The acute:chronic workload ratio (ACWR) relates the training load of the preceding seven days
+(acute load) to the rolling average of the preceding 28 days (chronic load). Gabbett's
+influential analysis~\cite{gabbett2016training} established the non-linear risk
+profile: ACWRs below 0.8 suggest under-training relative to the chronic base; ACWRs above 1.3
+indicate a spike outpacing the adaptive capacity built by chronic load. The counter-intuitive
+implication is that high chronic load is protective against injury, provided
+acute spikes are controlled. This observation is well supported at the population level: An IOC consensus
+statement~\cite{soligard2016how} endorses the framework while noting methodological
+limitations of rolling-average computation, suggesting exponentially-weighted variants may
+reduce lag artefacts. The healthy band of 0.8--1.3 serves as a population prior for
+guardrail thresholds; individual deviations are treated as soft penalties
+rather than hard cut-offs in the system developed here.
+
+\subsection{Skeletal-Muscle Fatigue, DOMS, Detraining, and Periodisation}
+\label{sec:bg-fatigue}
+
+Resistance exercise induces muscle damage and metabolic fatigue through mechanical and
+metabolic mechanisms. The delayed-onset muscle soreness (DOMS) response characteristically peaks at 24--72 hours
+post-exercise, with recovery kinetics that vary with exercise modality, volume, and individual
+adaptation history. These kinetics motivate per-muscle fatigue as a finer-grained, more
+actionable state variable than session-level load alone.
+
+Detraining (i.e., the partial or complete reversal of training-induced adaptations following a
+period of insufficient stimulus) follows a characteristic two-phase profile studied
+by Mujika and Padilla~\cite{mujika2000detraining}. Neuromuscular efficiency and cardiovascular
+capacity begin to decline within one to two weeks of cessation; structural adaptations are
+more durable. For a system that estimates per-user capacity and uses it to normalise load,
+capacity decay under detraining is a necessary component of the model: without it, a return
+from injury or illness would generate artificially low fatigue estimates relative to the
+user's current capacity, potentially prescribing unsafe loads.
+
+Periodisation (i.e., the systematic planning of training phases with varying load, intensity, and
+specificity) is the broader framework within which acute load management sits. The
+system developed here does not implement full macro-cycle periodisation, but its per-muscle ACWR
+and capacity estimates operate at the granularity that periodisation theory requires.
+
+Adequate dietary protein intake supports muscle protein synthesis and moderates the recovery
+cost of a session. Morton et al.~\cite{morton2018systematic} estimate, in a
+meta-analysis of 49 studies ($n = 1863$), that the dose-response for protein-induced gains in
+fat-free mass plateaus at approximately 1.62~g/kg/day; acute insufficiency relative to
+this threshold is therefore a plausible modulator of recovery and is included as a secondary
+signal in the observation model.
+
+\subsection{Menstrual Cycle and Exercise Performance}
+\label{sec:bg-menstrual}
+
+The menstrual cycle produces systematic hormonal variation that plausibly modulates exercise
+capacity, particularly through progesterone-driven thermoregulatory changes in the luteal
+phase~\cite{jansedejonge2003effects}. The mechanisms are well characterised:
+elevated core temperature and perceived exertion in the mid-to-late luteal phase may impair
+endurance performance, and hormonal effects on neuromuscular excitability and substrate utilisation
+are documented in laboratory settings.
+
+Whether these mechanisms produce a reliable population-level performance effect is
+genuinely contested, and the evidence base must be read critically. McNulty et
+al.~\cite{mcnulty2020effects} conducted the largest systematic review and meta-analysis to
+date (78 studies, $n = 1193$) and found only trivially small differences in performance
+across cycle phases (SMD $\approx -0.07$ to $-0.14$), with very wide credible intervals and
+high between-study heterogeneity. The authors attribute the weak signal in part to
+the methodological quality of the underlying literature: most included studies did
+not verify cycle phase biochemically, used different definitions of phase, and were
+underpowered to detect individual-level effects. Elliott-Sale et al.~\cite{elliottSale2021methodological}
+document these limitations and argue that the correct response
+is not to dismiss cycle-phase effects but to conduct individual-level analysis with proper
+endocrinological verification. Large inter-individual variation in
+hormonal response is plausible even when the population mean effect is negligible. For
+resistance training specifically, Colenso-Semple et al.~\cite{colenosemple2023menstrual}
+conclude in an umbrella review that current evidence does not support tailoring strength
+schedules to cycle phase, reinforcing the case for a personal posterior over any fixed
+population-level correction.
+
+These two observations of contested population-level effect and plausible individual-level
+variation are precisely the conditions under which a personalised inference approach is
+most valuable. A fixed population-level correction is unjustified by the evidence; an
+individual-level parameter with a weak prior, updated by the person's own data, is
+both scientifically defensible and practically useful. This justifies a
+per-user cycle-sensitivity parameter with a weak prior rather than a fixed phase-based correction.
+
+\subsection{Consumer Wearable Validity}
+\label{sec:bg-wearables}
+
+The system operates on signals from consumer-grade wrist-worn devices (heart rate, HRV,
+sleep staging, skin temperature), whose validity against clinical gold
+standards the literature addresses unevenly.
+
+For heart rate and energy expenditure, Shcherbina et al.~\cite{shcherbina2017accuracy} tested
+seven consumer wrist devices against ECG and indirect calorimetry in a diverse cohort and found
+heart-rate error low (mean absolute percentage error below 5\% for most devices) but
+energy-expenditure error substantially higher (up to 92\%). Raw device energy
+estimates should therefore not serve as direct training-load proxies;
+session RPE and volume load from logged exercises are more reliable.
+For sleep staging, Chinoy et al.~\cite{chinoy2021performance} compared seven
+consumer sleep trackers against polysomnography and found overall sleep-detection
+sensitivity high but sleep-stage classification (especially slow-wave and
+REM) unreliable in most devices. Total sleep duration is therefore a more valid
+observable than stage-specific outputs. HRV validity from optical
+photoplethysmography sensors is frequency-dependent: RMSSD from 24-hour or nocturnal
+recordings is reasonably accurate~\cite{buchheit2014monitoring}, but short-window daytime
+recordings are more susceptible to motion artefact. A multi-device comparison by Miller et
+al.~\cite{miller2022validation} found strong nocturnal HRV agreement in higher-end devices but
+poor agreement in others, confirming that HRV validity is device-specific rather than a
+blanket property of wrist-worn optical sensors.
+
+These constraints inform observable selection in the system's architecture: raw
+wearable outputs are used where validity is established (total sleep duration, overnight RMSSD,
+resting HR) and replaced by user-logged quantities (session RPE, sets$\times$reps$\times$weight)
+where device estimates are unreliable.
+
+%% =========================================================
+\section{Synthesis}
+\label{sec:bg-synthesis}
+%% =========================================================
+
+No existing approach simultaneously satisfies all four
+requirements stated in Section~\ref{ch:background}. The adaptive families of deep neural
+recommenders, full RL, and contextual bandits buy accuracy at the cost of opacity,
+exploration safety, or both. Even bandits, the closest fit, ground their explanations in
+learned reward coefficients rather than sports science. Post-hoc explainability cannot recover
+the faithfulness these models lack. The intrinsically interpretable and physiologically
+principled families fall short on the other side: knowledge-based recommenders cannot
+personalise beyond population-level rules, hierarchical Bayesian methods are not inherently
+interpretable, and state-space models do not encode domain science natively. None of these
+families, taken alone, closes the gap.
+
+The approach developed in the rest of this work combines three elements that address the
+gap jointly:
+\begin{itemize}
+\item a glass-box derived policy whose decision trace is the explanation, by construction
+\item a declarative knowledge base encoding the sports science as a structural prior that domain
+experts can inspect and edit
+\item a faithfulness evaluation protocol in which attribution by exact Shapley values is verified by counterfactual ablation
+\end{itemize}
+Hierarchical Bayesian partial
+pooling personalises every encoded parameter from the first observation, and a Kalman-type
+state-space estimator tracks the latent physiological state continuously. The
+combination sits in a \emph{sparse, sequential, personalised-health} setting where the
+science prior must carry the full explanatory load until enough individual data accumulate
+to personalise it. Chapter~\ref{ch:methodology} specifies this composition formally.

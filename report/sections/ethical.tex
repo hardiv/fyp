@@ -1,0 +1,186 @@
+\section{Advisory Nature and Autonomy}
+\label{sec:ethics-autonomy}
+The system makes recommendations; it does not prescribe or enforce. A user may
+ignore any recommendation without penalty. This is correct
+for a fitness context: unilaterally locking a user out of a
+planned workout would be paternalistic and potentially harmful, assuming complete
+information about the user's state and intent. A user may
+have relevant context, such as accumulated fatigue from a preceding difficult week, a prior
+injury known to them but not to the system, or a training goal that
+requires sustained load despite elevated fatigue markers, that ought to override
+a generic recommendation.
+
+The flip side is that a user may over-defer to a transparent, well-justified
+system and gradually lose the ability to interpret their own body signals. The
+design response is that explanations are always shown: not merely an action label
+(\texttt{DEFER}, \texttt{REDUCE}, \texttt{MAINTAIN}, \texttt{INCREASE}) but a natural-language statement of which
+factors drove it. The user can then interrogate the reasoning and treat
+the system as a tool for reflection rather than an oracle.
+
+\section{Safety and the Defer Mechanism}
+\label{sec:ethics-safety}
+The \texttt{DEFER} action fires when global readiness falls below a fixed floor of 0.20.
+This is a deliberate safety-first design prioritising recall (catching
+genuinely depleted states) over precision (avoiding spurious defers). At this
+floor, empirical testing on synthetic depleted personas yields recall
+$\approx 1.0$ but precision $\approx 0.48$; roughly half of \texttt{DEFER} recommendations
+would have permitted safe training. The asymmetry is intentional: false
+positives merely inconvenience the user, whereas false negatives, meaning missed defers
+on a genuinely depleted body, risk overtraining and injury.
+
+An implementation detail reinforces this: the \texttt{DEFER} check executes
+before intensity-reduction guardrails, so extreme fatigue is never silently
+downgraded to a \texttt{REDUCE} recommendation, a property introduced by a later, safety-motivated bug fix.
+If readiness is too low to defer, the system does not
+fall back to a gentler suggestion; it defers unambiguously.
+
+\section{Transparency and Faithfulness}
+\label{sec:ethics-transparency}
+Because each explanation is read directly off the computation trace, citing the same
+variables that drove the decision, there is no
+gap between what the system decided and what the user is told. This is an ethical
+property, not merely a technical one. A system that rationalises its output
+post-hoc, presenting a plausible reason that does not reflect its actual
+reasoning, is deceptive: it may mislead users into false
+understanding or trust.
+
+The Minimal Sufficient Set (MSS) constraint enforces this fidelity. When a
+recommendation arises from multiple factors, only those whose
+combined attribution is necessary to account for the decision are cited,
+preventing over-explanation that might suggest factors mattered more than they did
+or that the reasoning is more complex than it is.
+
+\section{Sensitive Data: Menstrual Cycle}
+\label{sec:ethics-cycle}
+Menstrual cycle phase is special-category personal data. Four properties govern
+its ethical handling. First, it is optional: the system functions
+without it. When cycle data is absent, the cycle-phase variable $h_{\text{phase}}$
+defaults to 1.0 (neutral), and recommendations scale on sleep,
+strain, and fatigue alone. Second, when provided, cycle phase affects readiness
+directly, without mediation through sleep or other variables, so
+a well-rested user in the luteal phase still experiences a reduced
+calculated readiness. Third, the effect amplitude is conservative: the peak
+discount is approximately 12\% during the luteal window, and it is visible
+in the explanation, so users see when menstrual phase is influencing a
+recommendation. Fourth, any real-world deployment would require explicit informed
+consent before collecting this data and clear governance around its storage and
+use.
+
+These obligations follow from data-protection law. Under UK GDPR and equivalent
+frameworks, special-category data also requires
+a documented lawful basis for processing and data minimisation. A
+production deployment would require a Data Protection Impact Assessment before
+collecting this signal, a clear in-app disclosure of how the data is used
+and influences recommendations, and a mechanism for users to withdraw the
+signal without losing access to the rest of the system. The current
+proof-of-concept uses only synthetic persona data and stores nothing persistently,
+so none of these obligations arise in practice; they are nonetheless the
+appropriate starting point for any production specification.
+
+\section{Scope and Non-Clinical Framing}
+\label{sec:ethics-scope}
+The system is a fitness advisory tool, not a medical device or clinical decision
+aid. It should not be represented as clinically validated, and users with medical
+conditions, injuries, or special circumstances should consult a professional
+before following any recommendation. It has no mechanism to detect these
+conditions beyond user-supplied injury flags, and no clinical judgement beyond
+its declared rules. The validation reported here is synthetic only: all
+test users are algorithmic personas, and no claim about
+safety, efficacy, or real-world reliability is made.
+
+\section{Reproducibility and Honesty About Limitations}
+\label{sec:ethics-honesty}
+The system is glass-box: every recommendation is reproducible from the inputs and
+the declared knowledge base. This supports accountability. If a recommendation
+causes harm, the full derivation is auditable, and the reasoning can be
+inspected, critiqued, and corrected. Transparency does not
+guarantee correctness, but it prevents the system from operating as a black box
+in which errors are hidden.
+
+Equally important are honest statements of limitation. The validation is
+synthetic only; no longitudinal outcome data is available; the defer floor and
+contribution weights are calibrated on demo personas, not a clinical population;
+and no real user study has been conducted. These do not disqualify the
+system as an advisory tool, but they bound the claims that can responsibly be
+made. A real deployment would need to demonstrate safety and efficacy on
+actual users over time before influencing high-stakes decisions.
+
+\section{Safety-First Development and the Deferral of Real-User Testing}
+\label{sec:ethics-rut}
+The system has not been tested on real users, a deliberate decision
+rather than a practical limitation. Deploying an untested recommendation engine
+to real athletes carries asymmetric risks. An incorrect \texttt{DEFER}
+during a competition taper may cause a user to skip a session
+that would have been safe and beneficial; a missed \texttt{DEFER} may encourage
+training on a genuinely depleted body, increasing injury risk. Incorrect
+cycle-phase modulation may misrepresent a user's
+physiological state to them, eroding rather than supporting their self-knowledge.
+
+Validating the system against synthetic personas first, by confirming
+that the \texttt{DEFER} mechanism achieves the intended recall profile and that the
+cycle-phase signal behaves correctly across the full phase range, is a
+prerequisite to any ethical real-user deployment, not a shortcut around it.
+A system not shown to behave correctly on simulated edge cases
+provides no basis for confidence on real ones.
+
+A path to ethical real-user deployment exists. It would require IRB or institutional
+ethics approval, informed consent covering the biometric data collected and explaining
+how recommendations are generated, a clinician or trained coach in the loop for the
+initial cohort, and longitudinal outcome tracking to detect divergence between
+recommendations and actual athlete welfare. None of these were feasible within this
+project's scope, and none are obstacles: they are the appropriate conditions
+for deploying any personalised health-adjacent system.
+
+\section{Algorithmic Recommendations and the Role of the Personal Trainer}
+\label{sec:ethics-pt}
+A fitness recommendation system raises an unavoidable question: does it substitute
+for a personal trainer or coach, and with what consequences? The system is positioned
+unambiguously as a decision-support tool.
+A trainer brings capabilities entirely outside its scope: real-time form
+assessment, motivational support and rapport, injury recognition from movement
+quality, and holistic context encompassing nutrition, life stress, and
+long-term goals. The system provides data-driven readiness signals
+from a constrained variable set; a trainer interprets those signals in
+the context of the full person.
+
+A case can nonetheless be made that the system expands access with net benefit.
+Personal training is expensive and geographically
+constrained; for many athletes, professional coaching is not a realistic
+alternative. A transparent, auditable system can provide
+evidence-grounded guidance to athletes who cannot access a coach, while remaining
+interpretable enough for them to understand and appropriately
+weight its outputs. A user who can read the
+reasoning behind a recommendation is better placed to judge whether the system's
+inputs reflect their situation than one who receives an opaque score.
+
+The risk of over-reliance must nonetheless be acknowledged. Users may substitute
+the system's output for professional judgement where clinical oversight
+is warranted: a persistent injury, an unusual fatigue pattern, or a rapid
+change in physiological markers. Mitigating this requires clear scope
+communication in the interface and explicit signposting to professional support
+for circumstances outside the system's declared competence.
+
+\section{Computational Cost and Environmental Footprint}
+\label{sec:ethics-compute}
+Machine learning inference, particularly for large neural networks, carries a
+significant and growing environmental cost in energy consumption and
+carbon emissions. This has attracted increasing scrutiny as recommendation
+systems are deployed at internet scale, often requiring dedicated GPU
+infrastructure whose per-query energy draw is non-trivial.
+
+The system's inference path is a deterministic formula evaluation over a small
+named variable set. A single recommendation requires microseconds of CPU time
+and megabytes of working memory, placing it orders of magnitude below the inference cost
+of a comparable neural recommender, which may require GPU acceleration and
+gigabytes of model state to initialise. This is a direct consequence of the
+glass-box commitment, not an implementation accident: decisions derived from explicit,
+interpretable formulas are inherently more compute-efficient than those emerging
+from large parameter matrices.
+
+At deployment scale this difference is not negligible. A system serving millions
+of daily recommendations at neural-network inference cost represents a meaningful
+environmental burden; the same system at formula-evaluation cost does not. The
+interpretability and environmental commitments thus point in the same
+direction: a design accountable and legible to users also
+imposes the smallest computational footprint, an alignment worth noting
+because the two are sometimes presented as in tension.

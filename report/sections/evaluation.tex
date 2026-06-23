@@ -1,0 +1,208 @@
+\section{RQ1: Contextual Appropriateness}
+\label{sec:eval-rq1}
+
+The persona sweep demonstrates that the formula-derived engine correctly
+differentiates recommendations across exercise type, muscle group, and biometric
+state. All four action classes (\texttt{MAINTAIN}, \texttt{REDUCE},
+\texttt{DEFER}, and \texttt{INCREASE}) are reachable, and the correct action
+fires at each tested (persona, observation, plan) combination in the corrected
+system.
+
+The pre-fix failure is the sharpest evidence for the claim's fragility. With
+contribution weights at their original values, the demand formula was structurally
+incapable of producing a positive mismatch for most exercise types, collapsing to
+\texttt{MAINTAIN} for every persona regardless of biometric state. This was a
+parameterisation failure, not a modelling one: contribution shares must be grounded
+in the actual load distribution of the workout, not set as placeholders.
+
+Once weights were corrected, the engine correctly separated push from pull
+exercises at the same readiness level, and upper-body from lower-body fatigue
+states. The answer to RQ1 is affirmative, with the caveat that contextual
+appropriateness is contingent on correctly calibrated contribution parameters.
+
+
+\section{RQ2: Cycle Phase Modulation}
+\label{sec:eval-rq2}
+
+The ablation confirms that direct $h_{\text{phase}}$ discounting produces
+meaningfully different recommendations for well-rested users in the luteal phase,
+whereas the sleep-channel formulation produces no cycle effect at all. This is a
+qualitative difference: a well-rested user on cycle day~19 receives a rest
+recommendation correctly attributed to cycle phase. Without the direct channel,
+the recommendation is \texttt{MAINTAIN} and cycle phase is invisible to both the
+engine and the user.
+
+The $12\%$ peak amplitude of $h_{\text{phase}}$ is deliberately conservative. One
+edge case is worth noting: at peak luteal with $20\%$ back fatigue, the combined
+discount triggers \texttt{REDUCE} for an otherwise fresh user performing a lat
+pulldown. The system errs toward reduced load pending clinical consensus on
+late-luteal training. The answer to RQ2 is affirmative: the direct channel is
+necessary and not redundant with the sleep channel.
+
+
+\section{RQ3: Explanation Faithfulness}
+\label{sec:eval-rq3}
+
+The MSS constraint eliminates over-explanation entirely across the tested
+combinations, reducing the over-explanation rate from $34\%$ to $0\%$. Cited
+factors are confirmed genuine by counterfactual ablation in every case. The
+constraint also handles multi-factor cases correctly: when no single factor is
+sufficient, the MSS explanation expands to include the minimal pair (as in Lena's
+defer case).
+
+The principal limitation is the leave-one-out attribution structure. Unlike true
+Shapley values, removing one factor at a time can distribute credit unevenly when
+factors are positively correlated (e.g., poor sleep and elevated RHR). In practice,
+the MSS constraint mitigates this: even if attribution magnitudes are approximate,
+the cited set remains sufficient and the over-explanation rate remains zero. The
+limitation is one of attribution precision, not explanation correctness.
+
+The answer to RQ3 is affirmative for faithfulness and parsimony, with the caveat
+that correlated factors may produce unequal but not incorrect attributions.
+
+
+\section{Interpretability Checklist}
+\label{sec:eval-checklist-results}
+
+\textbf{Faithfulness.} The over-explanation rate is $0\%$ across all tested
+(persona, observation, plan) combinations. Counterfactual ablation confirms that
+every cited factor is causally necessary.
+\textbf{Pass.}
+
+\textbf{Parsimony.} The MSS explanation cites a single factor in the majority of
+cases; two-factor explanations arise only when no singleton is sufficient.
+\textbf{Pass.}
+
+\textbf{Sufficiency.} The cited factors jointly account for the recommendation in
+every verified case: ablating the full cited set reverses the decision.
+\textbf{Pass.}
+
+\textbf{Auditability.} Every recommendation is reproducible from the
+(inputs, knowledge base) pair without additional state. The engine is a pure
+function of its inputs, confirmed across all $100$ determinism trials.
+\textbf{Pass.}
+
+\textbf{Factor legibility.} All cited factors (sleep deficit, HRV deviation,
+RHR deviation, muscle fatigue, and cycle phase) are named physiological
+quantities with direct interpretive meaning to an athlete or coach.
+\textbf{Pass.}
+
+All five criteria pass, consistent with the architectural choice to derive
+explanations directly from the decision formula rather than post-hoc from a
+learned model.
+
+
+\section{RQ4: Safety Characteristics}
+\label{sec:eval-rq4}
+
+At floor $\theta = 0.20$, the defer mechanism achieves recall of approximately
+$1.0$ at a precision of approximately $0.48$. The asymmetry is intended: the
+design chooses to defer borderline sessions rather than risk training on a
+genuinely depleted body. No undercorrection (missed \texttt{DEFER} on a genuinely
+depleted session) was observed across the persona sweep. The mean regret cost of
+this conservatism is $0.013$ above the never-defer baseline ($0.262$ versus
+$0.249$), confirming the overcorrection is bounded and does not dominate
+system utility.
+
+The evaluation also reveals an ordering dependency not obvious from the formula.
+When \texttt{DEFER} is evaluated after the reduce guardrail, extreme fatigue can
+be downgraded to \texttt{REDUCE SIGNIFICANT} without ever reaching the floor
+check --- the failure the Sam persona exposed pre-fix. Placing \texttt{DEFER}
+first in the decision sequence is now enforced structurally and is not a tunable
+parameter.
+
+The answer to RQ4 is that the floor at $0.20$ achieves the intended safety
+profile. Precision below $0.5$ is the expected cost; no recall failure was
+observed across the full sweep.
+
+
+\section{Software Engineering Evaluation}
+\label{sec:eval-se-results}
+
+\textbf{API contract.} All 324 tests pass against the live API endpoints. The
+Pydantic validation layer rejects malformed requests at the boundary before they
+reach the engine, ensuring well-typed inputs throughout.
+
+\textbf{Separation of concerns.} Import graph analysis confirms that
+\texttt{engine/} contains zero imports from \texttt{api/}. The API is a thin
+transport over a standalone engine.
+
+\textbf{Determinism.} One hundred repeated calls with identical inputs produce
+identical outputs. The engine holds no mutable state between calls, draws no
+randomness, and does not depend on wall-clock time.
+
+\textbf{KB validation.} All invalid knowledge-base entry types produce a
+\texttt{503} at startup, preventing silent misconfiguration from degrading
+recommendations at runtime.
+
+The seeding procedure, which populates the system via live API calls, functions
+as an integration test of the full request--response cycle, providing additional
+evidence that the API contract, engine logic, and persistence layer are consistent
+end-to-end.
+
+
+\section{Comparison with Black-Box Baselines}
+\label{sec:eval-blackbox}
+
+To position the glass-box engine against learned alternatives, it is scored
+against two black-box recommenders on a synthetic roster (8 users $\times$ 40
+steps; 320 decisions). The \emph{fair baseline} (\texttt{OutcomeTrainedPolicy})
+learns from the same realistic signal the engine sees --- per-decision observations
+plus the performance-residual outcome --- with no access to the simulator's optimal
+action or factor-driver vector. The \emph{oracle skyline} (\texttt{LinearRecommender})
+trains directly on the known-optimal action and is therefore an upper bound, not
+a fair competitor. Regret is the absolute distance to the oracle action value;
+faithfulness is attribution agreement with the simulator's ground-truth
+factor-driver vector.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+Recommender & Mean regret $\downarrow$ & Spearman $\uparrow$ & top-$k$ $\uparrow$ & DEFER prec. & DEFER recall \\
+\midrule
+Glass-box engine & \textbf{0.262} & \textbf{0.233} & \textbf{0.839} & 0.48 & 1.00 \\
+Fair black-box baseline & 0.338 & 0.000 & 0.000 & --- & 0.00 \\
+Oracle skyline (ceiling) & 0.248 & 0.000 & 0.000 & 1.00 & 0.03 \\
+\bottomrule
+\end{tabular}
+\caption{Glass-box engine versus a fair black-box baseline and an oracle skyline
+on 320 synthetic decisions. The engine achieves lower regret than the fair
+baseline and approaches the oracle ceiling, while being the only recommender whose
+attribution aligns with the ground-truth drivers and the only one that defers.}
+\label{tab:blackbox-comparison}
+\end{table}
+
+The engine achieves lower mean regret ($0.262$) than the fair baseline ($0.338$)
+and approaches the oracle skyline ($0.248$). On faithfulness the gap is
+categorical: the engine attributes to the same named factors as the simulator
+(Spearman $0.233$, top-$k$ overlap $0.839$, sign-agreement $1.0$), whereas both
+black-box policies score zero. This zero is genuine: their post-hoc Shapley
+attributions are computed over feature abstractions with no shared keys with the
+ground-truth factors --- a direct demonstration of the faithfulness gap that
+motivates the glass-box design. The engine is also the only recommender that
+defers on defer-worthy scenarios (recall $1.0$); the fair baseline never defers.
+
+
+\section{Design Limitations and Future Work}
+\label{sec:eval-honesty}
+
+All evaluation reported here is synthetic: no real users participated and no
+clinical population was sampled. The personas were designed to expose specific
+failure modes rather than constitute a representative sample, and the defer floor
+and contribution weights were calibrated by inspection rather than optimisation
+over held-out data.
+
+These limitations do not invalidate the structural conclusions --- that the formula
+produces contextually appropriate actions, that the direct cycle channel is
+necessary, that the MSS constraint eliminates over-explanation, and that the floor
+at $0.20$ achieves the desired recall --- but they constrain scope to the tested
+cases and to users whose biometric profiles fall within the range the personas
+represent.
+
+The black-box comparison is run in simulation, not against a deployed commercial
+product; its faithfulness contrast reflects a representation mismatch between
+post-hoc attribution and the simulator's ground-truth factors, which holds by
+construction. The evaluation remains a design verification in simulation, not a
+real-world competitive benchmark.

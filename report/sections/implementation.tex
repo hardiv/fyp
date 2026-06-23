@@ -1,0 +1,124 @@
+% Implementation chapter: software engineering only.
+% Engine logic and formulas belong in Chapter~\ref{ch:methodology}.
+
+\section{Introduction}
+\label{sec:impl-intro}
+
+This chapter describes the software engineering decisions behind the system: architecture, technology choices, module structure, and engineering challenges encountered during development. The recommendation engine logic is covered in Chapter~\ref{ch:methodology}.
+
+% -----------------------------------------------------------------------
+\section{System Architecture}
+\label{sec:impl-architecture}
+
+The system is divided into two independently deployable processes: a Python backend exposing a REST API and a React Native mobile frontend. Python hosts the rule engine, physiological signal processing, and structured knowledge base; React Native provides access to iOS native APIs and the component model for a health-tracking UI. A shared REST interface lets each side evolve independently.
+
+The frontend issues \texttt{POST} requests to the backend's recommendation and outcome endpoints; the backend returns JSON responses. Pydantic v2 schemas in \texttt{api/schemas.py} define every request and response structure, serving as the typed contract between the two processes.
+
+CORS middleware accepts requests from the Expo development server, which runs on a different localhost port.
+
+% -----------------------------------------------------------------------
+\section{Backend Design}
+\label{sec:impl-backend}
+
+\subsection{Framework and module structure}
+
+The backend is a FastAPI application served by Uvicorn. FastAPI was chosen for its first-class Pydantic integration, automatic OpenAPI documentation, and async-capable request handling without the boilerplate of heavier frameworks. The package is structured as follows:
+
+\begin{itemize}
+  \item \texttt{engine/}, containing the recommendation pipeline and its sub-components (\texttt{readiness}, \texttt{decision}, \texttt{pipeline}, \texttt{attribution}, \texttt{render}, \texttt{fatigue\_ekf}, \texttt{bodystate}, \texttt{bocpd}, \texttt{recovery\_pool}, \texttt{sleep\_need});
+  \item \texttt{kb/}, containing the knowledge base (\texttt{catalogue}, \texttt{config}, \texttt{exercises}, \texttt{muscle\_classes}, \texttt{primitives});
+  \item \texttt{api/}, containing the HTTP layer (\texttt{app}, \texttt{schemas}, \texttt{store}, \texttt{personas}, \texttt{seed}, \texttt{errors}).
+\end{itemize}
+
+The \texttt{engine/} and \texttt{kb/} packages are kept separate from the \texttt{api/} layer: engine modules have no knowledge of HTTP or user identity and operate on typed Python objects, making them straightforward to test in isolation.
+
+\subsection{Knowledge base and startup validation}
+
+The knowledge base in \texttt{kb/} holds the exercise catalogue, per-exercise muscle contributions, progression rules, and configuration thresholds as a first-class module: a practitioner can add exercises or adjust contribution weights independently of the engine code.
+
+Early in development the knowledge base was not validated at startup. A malformed contribution entry would propagate silently, producing numerically wrong recommendations with no visible error. The fix was to run explicit validation via \texttt{load\_catalogue()} during startup. If validation fails, the service raises a 503 and refuses to start, converting silent runtime misbehaviour into a loud configuration error.
+
+\subsection{In-memory state and the determinism contract}
+
+The system carries no database. All mutable per-user state (\texttt{MuscleFatigueState} per muscle per user, \texttt{RecoveryRatePooler}, and \texttt{SleepNeedEstimator}) lives in \texttt{api/store.py}, loaded into process memory at startup and updated in place by the recommendation and outcome endpoints.
+
+Omitting a database removes infrastructure complexity for a proof-of-concept; state lost on restart is restored by the startup seeding procedure described below.
+
+The system enforces a determinism contract: given identical slow-state and an identical request, the engine produces an identical response, which is essential for order-independent testing.
+
+\subsection{Persona seeding}
+
+The demo requires pre-loaded learned state to demonstrate personalisation. Three personas (Maya, Sam, and Lena) are defined in \texttt{api/personas.py} with distinct physiological profiles and training histories. At startup, \texttt{api/seed.py} replays a history of synthetic sessions for each persona through the real \texttt{/v1/recommend} and \texttt{/v1/outcome} endpoints, building up per-persona fatigue states, recovery rate estimates, and sleep-need parameters.
+
+The key decision was to seed \emph{through the live endpoints}, not via direct calls to internal functions. Any bug in the endpoint layer, schema deserialisation, or state-update logic will surface during seeding rather than silently producing inconsistent demo state.
+
+\subsection{Testing Approach}
+\label{sec:impl-testing}
+
+The engine modules were developed test-first: unit tests for \texttt{readiness}, \texttt{decision}, \texttt{attribution}, and \texttt{render} were written before or alongside their implementations. Because \texttt{engine/} has no dependency on HTTP or Pydantic, tests operate on plain Python objects, keeping the suite fast and free from serialisation artefacts.
+
+The seeding procedure doubles as an integration test: if the full request--response cycle is broken, seeding fails loudly at startup before any user-facing request is served. The \texttt{enable\_progression=False} flag keeps the \texttt{INCREASE} pathway out of scope in unit tests, ensuring coverage of only the readiness and \texttt{DEFER}/\texttt{REDUCE} logic in isolation. In total, 324 tests pass as of the current implementation.
+
+% -----------------------------------------------------------------------
+\section{Frontend Design}
+\label{sec:impl-frontend}
+
+\subsection{Technology choices}
+
+The frontend is a React Native application built with Expo. TypeScript is used throughout: its strict type system catches contract mismatches between the frontend and the Pydantic-defined API schemas at compile time. Tamagui provides UI components and theming via a design-token system that defines a consistent visual language once across all screens. Navigation is handled by \texttt{expo-router}, whose file-system-based routing convention makes the route structure self-documenting.
+
+\subsection{State management}
+
+Client-side state is managed with Zustand. The application is divided into seven stores with clear ownership boundaries:
+
+\begin{itemize}
+  \item \texttt{authStore}, managing the active persona identifier and selection state;
+  \item \texttt{exerciseLibraryStore}, holding the exercise catalogue fetched from the backend;
+  \item \texttt{readingsStore}, holding the current HealthKit biometric readings;
+  \item \texttt{recommendationStore}, holding the latest recommendation response and its attribution;
+  \item \texttt{themeStore}, managing the active colour theme and user preference;
+  \item \texttt{workoutPlanStore}, managing the current session's planned exercises and sets;
+  \item \texttt{workoutStore}, tracking in-session state: completed sets, logged RPE, and deviations.
+\end{itemize}
+
+Purpose-specific stores limit re-render blast radius; Zustand's selector-based subscriptions enforce this without ceremony.
+
+% -----------------------------------------------------------------------
+\section{HealthKit Integration}
+\label{sec:impl-healthkit}
+
+HealthKit is iOS-only and requires native Swift code and explicit permission grants; bridging it into the JavaScript layer was the most platform-specific task in the project.
+
+The integration is a custom Expo native module in the \texttt{modules/} directory. The module follows the adapter pattern: the frontend calls one asynchronous function and receives a typed object containing sleep duration, HRV, resting heart rate, and activity strain, unaware of HealthKit internals. Swapping to a mock implementation on Android or the iOS simulator requires changing one module registration; no frontend code changes.
+
+% -----------------------------------------------------------------------
+\section{Auth and User Model}
+\label{sec:impl-auth}
+
+The system carries no authentication. Users are identified by a \texttt{user\_id} string included in each request, set via the persona selection screen. Building real authentication would add no value to evaluating the recommendation engine, which is the system's subject.
+
+% -----------------------------------------------------------------------
+\section{API Design}
+\label{sec:impl-api}
+
+The backend exposes four HTTP endpoints. The two principal endpoints are \texttt{POST /v1/recommend} and \texttt{POST /v1/outcome}. The recommendation endpoint accepts the user identifier, target training day, biometric observations, workout plan, and session-progress context; it returns a per-exercise action, attributions linking each action to the physiological signals that drove it, and natural-language explanations for display. The outcome endpoint accepts a record of what the user actually completed (sets performed, deviations, logged RPE) and updates slow-moving state such as recovery rate and sleep-need estimates.
+
+The separation of \texttt{recommend} and \texttt{outcome} reflects the two-phase structure of a training session: inference at planning time, correction at session end. Two supporting endpoints complete the interface: \texttt{GET /v1/personas} returns the demo personas, and \texttt{GET /v1/exercises} returns the exercise catalogue.
+
+The Pydantic schemas in \texttt{api/schemas.py} serve as the typed API contract; FastAPI generates OpenAPI documentation from them automatically at \texttt{/docs}.
+
+% -----------------------------------------------------------------------
+\section{Design Evolution}
+\label{sec:impl-evolution}
+
+Three recurring engineering lessons emerged, each a variant of the same failure mode: silent misconfiguration in a system whose output is always structurally valid. The KB validation gap (Section~\ref{sec:impl-backend}) saw an incorrectly specified contribution weight produce plausible but numerically wrong recommendations with no error; startup validation via \texttt{load\_catalogue()} converted this into an explicit failure, and the same boundary-validation pattern was applied to Pydantic schema checks on every endpoint. Seeding posed a related risk: an earlier approach called internal state-update functions directly, so an endpoint-layer serialisation bug would surface only in the live demo; rerouting seeding through the live endpoints made it an integration test by construction. CORS was the third: the Expo dev server and FastAPI run on different localhost ports, causing early requests to fail as an opaque network error, resolved by \texttt{CORSMiddleware} with permissive localhost settings.
+
+The in-memory design forced attention to reproducibility: without the determinism contract, tests become order-dependent. Enforcing it in \texttt{store.py} lets the startup seed restore a known state and the engine's referential transparency guarantee repeatable tests regardless of execution order.
+
+% -----------------------------------------------------------------------
+\section{Implementation Status}
+\label{sec:impl-status}
+
+The core recommendation pipeline, knowledge base, Pydantic API layer, persona seeding, and all seven Zustand frontend stores are fully implemented. HealthKit integration covers sleep, HRV, resting heart rate, and strain on iOS; the same interface returns mock data on Android and the simulator.
+
+The following are intentionally absent and would be required before production deployment: persistent storage; real authentication; push notifications; multi-tenancy; and production deployment configuration. None affect the evaluation of the recommendation engine, which is the purpose of the current system.

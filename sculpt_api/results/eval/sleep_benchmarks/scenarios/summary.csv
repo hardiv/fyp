@@ -1,0 +1,5 @@
+scenario,mae_live_h,max_abs_err_h,mae_final_h,expectation
+s1_overtraining,0.0757,0.2531,0.0599,"Track the load-driven need bump up, then back down after deload (low MAE = good)."
+s2_sleep_restriction,0.0474,0.1648,0.0370,HOLD at true need as hours fall — must not chase the reduced hours down (low MAE).
+s3_seasonal_drift,0.1331,0.5356,0.1188,Track the slow annual swing via the random-walk level (low MAE = q_level adequate).
+s4_stress_confound,0.1287,0.5839,0.0472,True need is FLAT; the estimate WILL bulge up here — max error = the misattribution.

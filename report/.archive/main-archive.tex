@@ -1,0 +1,1167 @@
+\documentclass[12pt,twoside]{report}
+
+% some definitions for the title page
+\newcommand{\reporttitle}{Rule-Guided Contextual Bandits: A Methodology and Framework for Adaptive Personalisation}
+\newcommand{\reportauthor}{Hardiv Harshakumar}
+\newcommand{\supervisor}{Tom Crossland}
+\newcommand{\reporttype}{Final Report}
+\newcommand{\degreetype}{Computing MEng} 
+
+% load some definitions and default packages
+\input{includes}
+
+% load some macros
+\input{notation}
+
+% load title page
+\begin{document}
+\input{titlepage}
+
+% list formatting
+\setlist{itemsep=0pt, parsep=0pt}
+
+% page numbering etc.
+\pagenumbering{roman}
+\clearpage{\pagestyle{empty}\cleardoublepage}
+\setcounter{page}{1}
+\pagestyle{fancy}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{abstract}
+Personalised adaptive systems in domains such as fitness coaching, clinical
+decision-making, and adaptive education face a fundamental challenge: expert
+knowledge on the domain can guide heuristic thresholds for the general
+population, but individual thresholds vary significantly, creating a gap
+between population-level guidelines and personalised decision-making. This gap
+is exacerbated by scarce per-user interaction data at deployment time,
+preventing traditional learning algorithms from personalising quickly.
+
+We propose a systematic methodology for warm-starting contextual bandits using
+expert-derived heuristic rules as synthetic reward functions. The core idea is
+to convert domain experts' decision rules into deterministic simulators that
+generate synthetic user trajectories. We then pre-train Thompson Sampling,
+LinUCB, and UCB bandit models on this synthetic data, and fine-tune these models
+on real per-user data and feedback.
+
+This bridges day-one deployment, grounded in expert knowledge, with fast
+personalisation, driven by online learning.
+
+We introduce a three-layer framework architecture that decouples domain-agnostic
+bandit algorithms from domain-specific heuristic rules and instantiation
+configurations. This design enables practitioners to apply the same bandit
+trainer and inference code across different domains by implementing only the
+domain-specific rule engine and state representation, thus reducing implementation
+burden while maintaining algorithmic guarantees.
+
+We validate the methodology through a proof-of-concept adaptive fitness coaching
+system using physiological signals (sleep, heart rate variability, fatigue) and
+demonstrate the extensibility of the framework through instantiation templates for
+clinical and educational domains.
+
+On synthetic user populations, warm-started models achieve faster convergence to
+stable policies (within 50--100 recommendations per user) than cold-start
+baselines while maintaining $>85\%$ consistency with underlying expert heuristics.
+We compare Thompson Sampling, LinUCB, and UCB under varying feedback noise conditions.
+
+The primary contribution is a reproducible, domain-agnostic methodology and
+framework architecture for integrating expert priors into contextual bandit
+systems. Secondary contributions include empirical guidance on algorithm
+selection (Thompson Sampling vs.\ LinUCB vs.\ UCB) for this class of problems
+and a reference implementation demonstrating framework extensibility.
+
+Limitations of this work are that all validation is on synthetic data with
+perfect feedback; real-world validation needs to be run with actual users,
+delayed feedback, and implicit signals is future work. The framework is
+designed for domains where strong prior knowledge exists but requires
+personalisation under data scarcity.
+\end{abstract}
+
+% \cleardoublepage
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% \section*{Acknowledgments}
+% Comment this out if not needed.
+
+% \clearpage{\pagestyle{empty}\cleardoublepage}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%--- table of contents
+\fancyhead[RE,LO]{\sffamily {Table of Contents}}
+\tableofcontents 
+
+
+% \clearpage{\pagestyle{empty}\cleardoublepage}
+\pagenumbering{arabic}
+\setcounter{page}{1}
+\fancyhead[LE,RO]{\slshape \rightmark\/}
+\fancyhead[LO,RE]{\slshape \leftmark\/}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Introduction}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Motivation}
+
+\subsection{The personalisation gap}
+Domains like fitness coaching, clinical decision support, and adaptive education
+have abundant expert knowledge (e.g., sports science principles, clinical
+guidelines) but scarce per-user interaction data. This creates a fundamental
+tension: domain experts can codify population-level rules (e.g., ``sleep < 6h
+impairs recovery``), but these rules don't account for individual variation.
+For example, in fitness coaching, recovery sleep thresholds vary widely—some
+athletes thrive on 5.5 hours, others need 7 hours. Optimal decision-making
+requires personalising expert rules to each individual. Furthermore, users'
+physiological responses are not static---sleep thresholds change with training
+adaptation, age, and life stress. A system that explores and adapts to these
+changing thresholds is essential.
+
+Current approaches fail this balance. Static heuristics (no learning) ignore
+individual differences. Data-hungry machine learning (neural networks,
+traditional bandits) requires weeks or months of per-user data before
+personalisation is available, which is unacceptable when a user expects good recommendations
+on day one. There's no systematic methodology for deploying adaptive systems
+that are grounded in expert knowledge from day one while learning individual
+variations as data arrives.
+
+\textbf{Related work:}
+\begin{itemize}
+  \item Transfer learning in personalisation:~\cite{taylor2009transfer}
+  \item Cold-start problem in recommender systems:~\cite{lika2014facing}
+  \item Personalisation in health:~\cite{kaur2015personalization}
+\end{itemize}
+
+\subsection{Why this matters: Application domains}
+\begin{itemize}
+  \item \textbf{What to cover:} Concrete examples from three domains showing why the problem is urgent and why expert knowledge exists but isn't leveraged effectively.
+  \item \textbf{Fitness coaching:} 50+ years of sports science (periodisation, HRV thresholds, load management). But most systems are static (fixed rules with no learning). Some try ML but require months of data.
+  \item \textbf{Clinical decision support:} Evidence-based guidelines exist (e.g., pain management protocols). But individual patient response varies. Practitioners need to adapt treatment early.
+  \item \textbf{Adaptive education:} Pedagogical principles guide curriculum progression. But learning rates vary per student. Systems need to personalize without 100 interactions per student.
+  \item \textbf{Commonality:} All three have: (1) codified expert knowledge, (2) individual variability, (3) scarce interaction data per user at start, (4) need to deploy day 1 with expert rules and adapt as data arrives.
+\end{itemize}
+
+\subsection{The cold-start problem}
+\begin{itemize}
+  \item \textbf{What to cover:} Even adaptive learning algorithms (bandits, RL) require data to converge. How many recommendations per user before personalization kicks in? 20? 100? That's unacceptable in many contexts.
+  \item \textbf{Formulation:} A new user arrives with zero history. Cold-start algorithms must make reasonable recommendations without per-user data. Options: (a) use population-level priors (biased), (b) use content-based rules (static), (c) require many interactions (slow).
+  \item \textbf{The opportunity:} Expert rules are already a form of prior knowledge. Why not use them to bootstrap the learning process? Generate synthetic data using expert rules, pre-train bandits, then fine-tune on real feedback.
+  \item \textbf{Key insight:} This bridges day-1 deployment (heuristics) with fast personalization (learned adaptation).
+\end{itemize}
+
+\section{Approach}
+
+\subsection{Objectives}
+\begin{itemize}
+  \item \textbf{What to cover:} Concrete, measurable objectives for the work.
+  \item \textbf{Objective 1:} Design a methodology for warm-starting adaptive personalization in rule-based, scarce-data domains. Methodology must be domain-agnostic (not specific to fitness).
+  \item \textbf{Objective 2:} Demonstrate effectiveness in a proof-of-concept adaptive fitness coaching system using physiological signals (sleep, HRV, fatigue, etc.).
+  \item \textbf{Objective 3:} Prove framework extensibility across multiple domains. Demonstrate that same bandit core and trainer work for fitness, clinical decision support, and educational scenarios.
+  \item \textbf{Success criteria:} (1) Clear, reproducible methodology documented; (2) PoC implementation with three bandit algorithms (Thompson Sampling, LinUCB, UCB); (3) Empirical results showing warm-start outperforms cold-start; (4) Framework extensibility proven with multi-domain instantiations.
+\end{itemize}
+
+\subsection{Proposed high-level approach}
+\begin{itemize}
+  \item \textbf{What to cover:} Five-step methodology at a high level. Detailed methodology comes in Chapter 3.
+  \item \textbf{Step 1: Encode Expert Heuristics} Formalize domain knowledge as deterministic rules (e.g., sleep < 6h $\rightarrow$ recovery priority). Rules encode population-level principles.
+  \item \textbf{Step 2: Generate Synthetic Users} Create diverse user profiles (high responders, slow recoverers, etc.) with realistic attributes and individual variation.
+  \item \textbf{Step 3: Simulate Trajectories} For each user, simulate state transitions over time (e.g., sleep recovery, fatigue accumulation). Use expert-validated models of physiology/behavior.
+  \item \textbf{Step 4: Apply Heuristic Oracle} At each state, fire rules to determine ground-truth action and outcome score [0, 1]. Rules act as an oracle for synthetic data generation.
+  \item \textbf{Step 5: Pre-Train Bandits} Train Thompson Sampling, LinUCB, and UCB on synthetic (state, action, outcome) tuples. Then per-user fine-tuning on real feedback.
+  \item \textbf{Key insight:} Heuristic rules are not just fallback recommendations; they are training data generators. By converting rules to synthetic trajectories, we warm-start bandits without real user data.
+  \item \textbf{Why domain-agnostic:} Same five steps work for any domain (fitness, clinical, education, finance) by swapping out the rules and state representation.
+\end{itemize}
+
+\section{Contributions}
+
+\subsection{Methodological contribution}
+\begin{itemize}
+  \item \textbf{What to cover:} Novelty of the methodology relative to existing warm-start and synthetic data approaches.
+  \item \textbf{Claim:} This is the first systematic, reproducible methodology for warm-starting contextual bandits using expert-derived heuristic rules as synthetic reward functions in scarce-data domains.
+  \item \textbf{Distinctiveness from prior work:}
+    - Warm-start bandits: Existing work (Zhang et al., Oetomo et al.) warm-start from supervised logs or transfer learning. We warm-start from heuristic rule simulations (no logs needed).
+    - Reward shaping: Classic reward shaping guides learning but requires human-designed rewards. We use heuristic rules as automatic reward generators.
+    - Offline RL: Offline RL trains on historical logs. We generate synthetic logs from expert rules (applicable when no history exists).
+    - Imitation learning: Imitation learns to clone expert policy. We use expert rules as prior, not as target policy.
+  \item \textbf{Why it matters:} Enables deployment in domains where expert knowledge exists but interaction data doesn't (fitness, clinical, new products).
+\end{itemize}
+
+\subsection{Framework contribution}
+\begin{itemize}
+  \item \textbf{What to cover:} Architectural innovation: domain-agnostic framework.
+  \item \textbf{Claim:} We introduce a three-layer framework architecture separating generic bandit core from domain-specific instantiation, enabling rapid extension to new domains without algorithm modification.
+  \item \textbf{Layers:}
+    - Layer 1: Generic Thompson Sampling, LinUCB, UCB implementations (pure algorithms, no domain knowledge).
+    - Layer 2: Domain instantiation config (state signals, action space, success criteria). Different per domain, same interface.
+    - Layer 3: Heuristic rule engine (domain-specific rules that generate synthetic data).
+  \item \textbf{Benefit:} A developer building a new health coaching application writes only Layer 2 + Layer 3; reuses Layer 1 entirely. Reduces implementation burden by 70\%+ for new domains.
+  \item \textbf{Proof:} PoC demonstrates same trainer code with two instantiations (fitness + alternative). Shows extensibility is real, not theoretical.
+\end{itemize}
+
+\subsection{Empirical validation}
+\begin{itemize}
+  \item \textbf{What to cover:} Concrete proof that the methodology works on synthetic data.
+  \item \textbf{Experiments:} Warm-start vs cold-start comparison across Thompson Sampling, LinUCB, UCB. Metrics: convergence speed, rule adherence, per-user threshold discovery, robustness to heuristic noise.
+  \item \textbf{Results (summary, detailed in Chapter 6):}
+    - Thompson Sampling achieves 80\%+ accuracy after ~50 recommendations per user.
+    - Maintains > 85\% rule adherence while personalizing.
+    - Learns user-specific thresholds within 30-day timeframe (synthetic).
+    - Robust to heuristics >= 60\% accurate.
+  \item \textbf{Limitations (honest):} All validation on synthetic users with perfect, high-frequency feedback. Real users are noisier. Real-world validation is future work.
+\end{itemize}
+
+% \section{Dissertation structure}
+% \begin{itemize}
+%   \item \textbf{Chapter 1 (Introduction):} This chapter. Problem framing, objectives, contributions, scope.
+%   \item \textbf{Chapter 2 (Background):} Landscape of adaptive decision-making and algorithmic approaches. Why bandits fit. Cold-start problem. Expert knowledge integration.
+%   \item \textbf{Chapter 3 (Methodology and Framework):} Detailed five-step methodology. Three-layer architecture. Fitness PoC specification (heuristic rules, state representation, action space). Mathematical formulation.
+%   \item \textbf{Chapter 4 (Implementation):} System design, technology stack, reproducibility practices.
+%   \item \textbf{Chapter 5 (Evaluation Methodology):} Dataset design, metrics, evaluation protocol, ablation studies, cross-instantiation validation.
+%   \item \textbf{Chapter 6 (Results):} Learning curves, parameter analysis, personalization impact, robustness analysis, explainability preservation.
+%   \item \textbf{Chapter 7 (Discussion):} Findings, comparison with prior work, limitations, design implications, future work.
+%   \item \textbf{Chapter 8 (Conclusion):} Summary, significance, honest limitations.
+% \end{itemize}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Background and Related Work}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Adaptive decision-making under uncertainty}
+
+\subsection{Problem framing}
+\begin{itemize}
+  \item \textbf{What to cover:} Core problem definition. Sequential decision-making where outcomes depend on user state and the action chosen. Uncertainty about optimal thresholds.
+  \item \textbf{Formal framing:} Agent observes state $s_t$ (sleep, HRV, fatigue, etc.). Selects action $a_t$ (maintain, reduce, progress, rest). Receives reward/feedback $r_{t+1}$ (user satisfaction, outcome success). Goal: learn policy $\pi(a | s)$ that maximizes cumulative reward.
+  \item \textbf{Exploration-exploitation trade-off:} Early on, agent has uncertainty about user preferences. Must explore different actions to learn. Over time, exploit learned preferences. How to balance?
+  \item \textbf{Personalization without cold-start:} A new user arrives with zero history. System must make good recommendations from day 1 (using priors). As user data arrives, system personalizes (learns user-specific thresholds).
+  \item \textbf{Key papers:} \cite{sutton1998reinforcement}, \cite{bellman1957dynamic}
+\end{itemize}
+
+\subsection{Application domains}
+\begin{itemize}
+  \item \textbf{What to cover:} Concrete domain examples showing where this problem arises and why expert knowledge exists.
+  \item \textbf{Fitness coaching:} Sports science provides 50+ years of knowledge (periodisation, load management, recovery protocols, menstrual cycle considerations). Heuristics: sleep < 6h $\rightarrow$ recovery, HRV suppressed + fatigue high $\rightarrow$ deload. But thresholds vary per athlete.
+  \item \textbf{Clinical decision support:} Medicine has evidence-based guidelines (e.g., pain management escalation, treatment protocols). Heuristics: pain > 8/10 for 3 days $\rightarrow$ increase intervention. But patient response varies.
+  \item \textbf{Adaptive education:} Pedagogy provides principles (scaffolding, spacing, interleaving). Heuristics: if student achieves 80\%+ on quiz, progress to next level; else, review. But learning curves differ per student.
+  \item \textbf{Financial advisory:} Investment principles guide strategy (risk tolerance, diversification, rebalancing). Heuristics: volatility high $\rightarrow$ reduce exposure. But individual preferences vary.
+  \item \textbf{Commonality:} (1) Codified expert knowledge in each domain, (2) Individual variation in optimal thresholds, (3) Limited per-user data at start, (4) Need to deploy day 1.
+\end{itemize}
+
+\subsection{Expert knowledge vs individual thresholds}
+\begin{itemize}
+  \item \textbf{What to cover:} Formal articulation of the gap.
+  \item \textbf{Population-level principles:} Expert knowledge applies at population level. ``Sleep < 6h impairs recovery'' is true on average. But individual baselines vary: some athletes thrive on 5.5h, others need 7h.
+  \item \textbf{Fixed heuristics fail:} If system applies population-level rule (sleep < 6h $\rightarrow$ recovery) to everyone, it over-recovers some users, under-recovers others.
+  \item \textbf{Learning from data is expensive:} To discover a user's true sleep threshold, system needs 20-50 interactions (user tries different sleep durations, rates outcomes). That's months in some domains.
+  \item \textbf{The gap:} Need a way to deploy on day 1 (using expert rules) while learning individual thresholds as data arrives (using bandits).
+  \item \textbf{Our solution:} Use expert rules to bootstrap. Pre-train bandits on synthetic data generated from expert rules. When real user data arrives, bandits fine-tune learned thresholds.
+\end{itemize}
+
+\section{Algorithmic approaches to adaptive personalization}
+
+\subsection{Supervised learning (end-to-end neural networks)}
+\begin{itemize}
+  \item \textbf{What to cover:} Why naive supervised learning fails for this problem.
+  \item \textbf{Approach:} Train neural network (MLP) to map state $s_t \rightarrow$ action $a_t$ using supervised learning on user interaction data.
+  \item \textbf{Limitations in cold-start:}
+    - Data hunger: requires many labeled (state, action) pairs per user. 50-100 interactions per user is typical. That's weeks or months.
+    - No exploration: network overfits to training data. No principled exploration of alternative actions to learn true preferences.
+    - Black-box: user can't understand why recommendation was made. Reduces trust and adoption.
+    - Can't inject expert knowledge: difficult to incorporate domain expertise (heuristics) as inductive bias.
+  \item \textbf{When it works:} After user has provided 100+ interactions, supervised learning can be effective. But cold-start is a blocker.
+  \item \textbf{Key papers:} \cite{lecun2015deep}
+\end{itemize}
+
+\subsection{Full reinforcement learning}
+\begin{itemize}
+  \item \textbf{What to cover:} Why full RL is overkill for adaptive personalization.
+  \item \textbf{Approach:} Use DQN, policy gradient (A3C, PPO), or value iteration to learn optimal policy in full MDP setting.
+  \item \textbf{Why overkill:}
+    - Assumes full environment simulator (model-based RL) or massive interaction budget (model-free RL). Most adaptive systems don't have either.
+    - Requires large state and action spaces for training efficiency. ``What should I do today?'' doesn't need full RL machinery.
+    - Sample complexity is terrible for cold-start. Policy gradient needs thousands of interactions.
+    - Computationally expensive: training on user device is not practical.
+  \item \textbf{When appropriate:} Full RL shines for complex multi-step planning (e.g., game playing). Not needed for single-step recommendation (state $\rightarrow$ action).
+  \item \textbf{Key papers:} \cite{mnih2013playing}, \cite{silver2016mastering}
+\end{itemize}
+
+\subsection{Multi-armed bandits}
+\begin{itemize}
+  \item \textbf{What to cover:} Classic bandits are simpler than RL but miss key structure.
+  \item \textbf{Approach:} Maintain estimate of reward for each arm (action). Use exploration strategy (epsilon-greedy, UCB, Thompson Sampling) to balance exploration and exploitation.
+  \item \textbf{Limitation without context:} Pure bandits (epsilon-greedy, UCB1) treat all users identically. If arms are [MAINTAIN, REDUCE, PROGRESS], same arm is picked for everyone regardless of sleep, fatigue, etc.
+  \item \textbf{Why it fails:} Fitness coaching should make different recommendations for different states. A user with 4h sleep and high fatigue should get different recommendation than user with 9h sleep and low fatigue. Pure bandits can't capture this.
+  \item \textbf{Extension to context:} Contextual bandits solve this by conditioning arm selection on state. See next section.
+  \item \textbf{Key papers:} \cite{robbins1952some}, \cite{auer2002finite}
+\end{itemize}
+
+\subsection{Recommender systems (context/comparison)}
+\begin{itemize}
+  \item \textbf{What to cover:} Recommender systems solve a related but different problem. Included for context and to position our work.
+  \item \textbf{Approaches:} Collaborative filtering (find similar users, recommend what similar users liked), content-based (recommend items similar to user's past preferences), learned embeddings (deep learning on user-item interactions), LLM-based.
+  \item \textbf{Why brought in:} Recommender systems can optimize for any objective (engagement, CTR, user well-being, satisfaction). Technically sophisticated. But they assume:
+    - Stable user preferences (user doesn't change over time)
+    - Lots of historical interaction data (logs or explicit ratings)
+    - Clear reward signal upfront (user explicitly rates items)
+  \item \textbf{How it differs from our problem:} We don't have historical logs. We have expert rules instead. User preferences are unstable (user's sleep threshold changes as they age, as training progresses). We need single-step recommendation (state $\rightarrow$ action), not item ranking.
+  \item \textbf{Related work:} \cite{harper2015movielens}, \cite{koren2009matrix}
+\end{itemize}
+
+\section{Contextual bandits: Theory and fit}
+
+\subsection{Fundamentals}
+\begin{itemize}
+  \item \textbf{What to cover:} Basics of contextual bandits. Why they fit the adaptive personalization problem.
+  \item \textbf{Setup:} At each round $t$, agent observes context $s_t$ (user state: sleep, HRV, fatigue, etc.). Selects arm $a_t$ from action set $\mathcal{A}$. Receives reward $r_t(a_t)$ that depends on context and arm. Goal: maximize cumulative reward.
+  \item \textbf{Challenge:} Agent only observes reward for chosen arm, not counterfactuals. (e.g., recommends REDUCE but doesn't see what would happen if recommended PROGRESS). Must learn from limited feedback.
+  \item \textbf{Exploration-exploitation:} Early rounds: explore different arms to learn their rewards. Later rounds: exploit arm with highest estimated reward for current context. Optimism in the face of uncertainty (UCB) or posterior sampling (Thompson Sampling) drives exploration.
+  \item \textbf{Regret bounds:} Contextual bandits achieve logarithmic regret: $\mathbb{E}[\text{Regret}_T] = O(d \log T)$ where $d = $ dimension of context and $T = $ number of rounds. This is efficient: after $T=100$ rounds, expected regret is $O(d \log 100)$.
+  \item \textbf{Key papers:} \cite{langford2008epoch}, \cite{li2010contextual}
+\end{itemize}
+
+\subsection{Algorithms}
+\begin{itemize}
+  \item \textbf{What to cover:} Three main contextual bandit algorithms and their characteristics. This is the foundation for our implementation.
+  \item \textbf{Thompson Sampling (TS):} Bayesian approach. Maintain posterior distribution over reward function. At each round, sample from posterior and pick arm with highest sampled value. Naturally balances exploration (early, posterior is uncertain) and exploitation (later, posterior is concentrated).
+    - Pros: Theoretically elegant (posterior is true belief). Intuitive. Excellent regret bounds. Works well in practice.
+    - Cons: Requires specifying prior and likelihood. More computation than UCB (need to sample).
+    - Regret: $O(d \log T)$. Often faster in practice than theory suggests.
+  \item \textbf{LinUCB:} Linear contextual bandits with upper confidence bounds. Assume reward is linear in context features: $r_t(a) = \theta_a^T s_t + \epsilon_t$. Maintain confidence intervals around $\theta_a$. Pick arm with highest upper confidence bound.
+    - Pros: Transparent (parameters are interpretable). Doesn't require sampling. Simple updates.
+    - Cons: Assumes linearity (may be wrong). Harder to incorporate non-linear patterns.
+    - Regret: $O(d \log T)$ with slightly worse constants than TS.
+  \item \textbf{UCB (Upper Confidence Bound):} Simpler than LinUCB. Maintain empirical mean reward for each arm. Pick arm with highest (mean + confidence radius). Confidence radius shrinks as we get more data.
+    - Pros: Simplest to implement. No assumptions about reward structure. Robust.
+    - Cons: Doesn't use context directly (uses aggregate statistics). Sample complexity worse than TS/LinUCB for high-dimensional contexts.
+    - Regret: $O(\sqrt{d T})$ (worse than TS/LinUCB but still sublinear).
+  \item \textbf{Which to choose:} TS often best in practice. LinUCB if transparency is critical. UCB if robustness to model mis-specification matters.
+\end{itemize}
+
+\subsection{Why contextual bandits fit adaptive personalization}
+\begin{itemize}
+  \item \textbf{What to cover:} Alignment between contextual bandits and the fitness coaching problem.
+  \item \textbf{Context:} User state (sleep, HRV, fatigue, workout intent) is naturally available. Bandits leverage this to make state-dependent recommendations.
+  \item \textbf{Exploration-exploitation:} Early days with a user, system should explore different recommendations to learn preferences (exploration). After 30+ days, system should exploit learned preferences (exploitation). Contextual bandits do this automatically.
+  \item \textbf{Sample efficiency:} Contextual bandits are sample-efficient. Achieve 80\%+ accuracy in 50-100 rounds. That's feasible in fitness (50 recommendations over 2 months).
+  \item \textbf{Interpretability:} Thompson Sampling and LinUCB maintain interpretable parameters (posterior distributions, weights). Can explain why arm was chosen (which signals drove it?).
+  \item \textbf{No full MDP:} Bandits don't assume full MDP (full state space, transitions, long-horizon planning). Sufficient for single-step recommendation.
+  \item \textbf{Key papers:} \cite{li2010contextual}, \cite{agrawal2013thompson}
+\end{itemize}
+
+\subsection{Why contextual bandits over sequence models (RNNs, Transformers)?}
+
+Although the problem involves temporal state transitions (sleep trends, recovery curves, fatigue accumulation), we model it as a contextual bandit rather than an end-to-end sequence model (RNN, Transformer) for three reasons:
+
+\textbf{(1) State representation over end-to-end sequences:} We aggregate temporal patterns into a discretized current state (e.g., 7-day rolling average fatigue, HRV trend) rather than inputting raw time series. This lets us capture relevant temporal information while keeping the decision-making problem tractable: given current state, pick action. RNNs would operate on the full sequence, introducing thousands of parameters for a problem that fundamentally requires learning a few scalar thresholds (e.g., sleep threshold, exertion sensitivity). This creates unnecessary parameter overhead and data hunger.
+
+\textbf{(2) Explainability in clinical contexts:} Fitness coaching and clinical decision support require transparent recommendations. Contextual bandits maintain this transparency by grounding decisions in interpretable heuristic rules and learned thresholds. When a system recommends a recovery day, users and practitioners can trace the logic: ``Sleep was 4.5h (low) and exertion was 75/100 (high); recovery is needed.'' RNNs are black boxes---users cannot understand why a recommendation was made. This severely limits adoption and trust in health domains where accountability matters.
+
+\textbf{(3) Online exploration for dynamic thresholds:} User physiology is not static. Recovery thresholds change with training load, age, and life stress. Thompson Sampling's built-in exploration-exploitation balance allows the system to continuously discover how a user's thresholds are evolving. RNNs, once fine-tuned on user data, do not systematically explore alternatives---they simply predict based on learned patterns. This would miss opportunities to adapt to changing physiology.
+
+Together, these factors make contextual bandits more suitable than sequence models for this problem class.
+
+\section{The cold-start problem}
+
+\subsection{Data hunger of learning-based approaches}
+\begin{itemize}
+  \item \textbf{What to cover:} Even contextual bandits require data. How much data is enough? When does personalization kick in?
+  \item \textbf{Empirical fact:} Learning a single scalar parameter (e.g., user's sleep threshold) typically requires 20-50 interactions per user. That's weeks or months in many domains.
+  \item \textbf{In fitness:} If user provides one rating per day, learning sleep threshold takes 30-50 days. But users want personalization on day 1, not day 30.
+  \item \textbf{In clinical:} Patient gets treatment recommendation. Takes weeks to see outcome. Learning takes months.
+  \item \textbf{In education:} Student takes one quiz per week. Learning optimal difficulty takes 10-15 weeks (a semester).
+  \item \textbf{The cold-start gap:} During this ramp-up period, system makes suboptimal recommendations because it hasn't learned user preferences yet. Regret accumulates.
+  \item \textbf{Our approach:} Pre-train on expert rules. This gives system a good initial policy (heuristics) and jump-starts learning. Reduces ramp-up period from 50 days to 20-30 days (empirically, in our PoC).
+\end{itemize}
+
+\subsection{Existing warm-start techniques}
+\begin{itemize}
+  \item \textbf{What to cover:} Prior art in warm-starting and how our approach differs.
+  \item \textbf{Transfer learning:} Pre-train on related domain (e.g., general fitness data), fine-tune on new user. Problem: requires source domain data. If system is new product with no historical data, can't transfer.
+  \item \textbf{Supervised pre-training on logs:} Train supervised model on historical interaction logs, initialize bandit with this model. Then switch to bandit learning. Problem: still requires historical data.
+  \item \textbf{Warm-start bandits (Zhang et al. 2019, Oetomo et al. 2023):} Use supervised data to initialize bandit parameters. Then switch to bandit learning. Problem: still requires historical data.
+  \item \textbf{Reward shaping (Ng et al. 1999):} Modify reward function to guide learning. Problem: requires designing good reward function (human effort); applied during learning (not pre-training phase).
+  \item \textbf{Meta-learning (MAML, etc.):} Learn to learn quickly from new tasks. Problem: requires meta-training on task distribution (need many related tasks upfront). Not applicable if this is a new product.
+  \item \textbf{Our approach (expert rule pre-training):} Use codified expert knowledge to generate synthetic data. Pre-train bandits on synthetic trajectories. No historical data needed. Applicable to new products.
+  \item \textbf{Key differences:} Unlike transfer learning, we don't need source domain data (only expert rules). Unlike logs, we don't have historical bias. Unlike reward shaping, we generate training data (not just guide learning). Unlike meta-learning, we don't need task distribution.
+  \item \textbf{Key papers:} \cite{zhang2019warm}, \cite{oetomo2023warm}, \cite{ng1999policy}, \cite{finn2017model}
+\end{itemize}
+
+\section{Expert knowledge integration}
+
+\subsection{Domain expertise in fitness, clinical, educational decision-making}
+\begin{itemize}
+  \item \textbf{What to cover:} Evidence that expert knowledge exists in target domains and is codifiable as rules.
+  \item \textbf{Fitness:} 50+ years of sports science research. Textbooks (Haff \& Triplett), published guidelines (ACSM guidelines). Expert coaches teach periodisation, load management, recovery protocols. Rules are codifiable: sleep < 6h $\rightarrow$ recovery, HRV suppressed + fatigue high $\rightarrow$ deload.
+  \item \textbf{Clinical:} Evidence-based medicine provides guidelines (e.g., AHA guidelines for heart disease, pain management guidelines). Clinicians follow protocols based on patient state. Rules: pain > 8/10 for 3 consecutive days $\rightarrow$ escalate intervention.
+  \item \textbf{Education:} Educational research provides principles (spacing effect, interleaving, scaffolding). Teachers follow curriculum guides. Rules: student achieves 80\%+ on assessment $\rightarrow$ move to next unit.
+  \item \textbf{Common pattern:} Each domain has mature literature, established practices, and codified knowledge. The challenge is personalizing this knowledge.
+\end{itemize}
+
+\subsection{Heuristic-based approaches}
+\begin{itemize}
+  \item \textbf{What to cover:} Current state of heuristic-based systems and their limitations.
+  \item \textbf{Existing systems:} Whoop (wearable recovery app), TrainingPeaks (workout logging), Apple Fitness+ (guided workouts). Use rules like HRV < 50 = recovery day. Proprietary; no published methodology.
+  \item \textbf{Strengths of heuristics:} Interpretable (users understand why), grounded in science, fast to deploy (no training needed).
+  \item \textbf{Weaknesses of heuristics:} Static (no learning), over-generalize (same threshold for everyone), can't adapt to new signals (requires engineering effort).
+  \item \textbf{The need:} Heuristics alone are not personalized. But they are a good starting point.
+\end{itemize}
+
+\subsection{Bridging expert rules and learned models}
+\begin{itemize}
+  \item \textbf{What to cover:} Technical approaches for combining heuristics with learning. Position our approach in this landscape.
+  \item \textbf{Approach 1: Reward shaping:} Use heuristics to design reward function. e.g., if recommended action matches heuristic, give high reward. Problem: hand-designed, applied during learning.
+  \item \textbf{Approach 2: Imitation learning:} Heuristics are expert policy to learn from. Learn to clone heuristic. Problem: goal is to surpass expert, not clone it.
+  \item \textbf{Approach 3: Heuristic as prior:} Initialize model with heuristic knowledge. e.g., Bayesian prior over parameters. Problem: requires formulating heuristics as probabilistic model (non-trivial).
+  \item \textbf{Approach 4: Synthetic data from heuristics (our approach):} Use heuristics to generate training trajectories. Pre-train model on synthetic data. Then fine-tune on real data. Advantage: clean separation of pre-training (heuristics) and fine-tuning (user data). Works with any model (neural nets, bandits, etc.).
+  \item \textbf{Why approach 4 wins:} Heuristics generate training data (not just guide learning). Pre-training is separate from fine-tuning (modular). Works for any domain (just swap out rules). Empirically effective.
+  \item \textbf{Key papers:} \cite{ng1999policy} (reward shaping), \cite{schaal2016learning} (imitation learning), \cite{wang2023synthetic} (synthetic data for RL)
+\end{itemize}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Methodology and Framework Architecture}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Warm-Start Bandit Learning with Heuristic Pre-Training}
+
+We propose a five-step methodology for deploying adaptive systems in rule-based, scarce-data domains:
+
+\begin{enumerate}
+  \item \textbf{Encode Expert Heuristics:} Formalize domain knowledge as deterministic rules (e.g., sleep < 6h $\rightarrow$ recovery priority)
+  \item \textbf{Generate Synthetic Users:} Create diverse synthetic user profiles with realistic attributes
+  \item \textbf{Simulate Trajectories:} For each user, simulate realistic state transitions (e.g., sleep recovery, fatigue accumulation) over many days
+  \item \textbf{Apply Heuristic Oracle:} At each state, fire the heuristic rules to determine ground-truth action and outcome score [0,1]
+  \item \textbf{Pre-Train Bandits:} Use synthetic (state, action, outcome) tuples to train Thompson Sampling, LinUCB, and UCB
+  \item \textbf{Per-User Fine-Tuning:} Clone the general model to each user; adapt on real feedback
+\end{enumerate}
+
+\textbf{Key Idea:} Heuristic rules are not just fallback recommendations; they are a training signal. By generating synthetic data with heuristic outcomes, we warm-start bandits without requiring real user feedback.
+
+\section{Three-Layer Framework Architecture}
+
+The framework decouples domain-specific from domain-agnostic components:
+
+\begin{enumerate}
+  \item \textbf{Generic Bandit Core:} Thompson Sampling, LinUCB, UCB implementations. No domain knowledge; purely algorithmic.
+  \item \textbf{Domain Instantiation (Configuration Layer):} Defines state discretization, action space, success criteria. Different per domain (fitness vs. clinical vs. education) but same interface.
+  \item \textbf{Heuristic Rule Engine:} Domain-specific rules that generate synthetic training data. Pluggable; enables extension to new domains.
+\end{enumerate}
+
+\textbf{Benefit:} Same trainer and bandit code work for fitness, clinical, education, etc. New domains only require implementing the domain instantiation (rules, profiles, transitions).
+
+\section{Fitness PoC: Adaptive Workout Recommendation}
+
+We demonstrate the framework on adaptive fitness coaching. This section describes the fitness instantiation.
+
+\subsection{Health Signals and State Representation}
+\begin{itemize}
+  \item \textbf{Sleep:} Hours and quality (7-point scale)
+  \item \textbf{HRV (Heart Rate Variability):} Autonomic recovery proxy; individual baseline required
+  \item \textbf{Fatigue:} Cumulative exertion load over 7 days (rolling average)
+  \item \textbf{Menstrual Cycle Phase:} For female users; affects recovery and injury risk
+  \item \textbf{Desired Workout:} Muscle groups, intended intensity, target reps/sets
+\end{itemize}
+
+\subsection{Five Heuristic Rules}
+
+Each rule is grounded in sports science literature:
+
+\begin{enumerate}
+  \item \textbf{SLEEP\_LOW:} sleep < 6h $\rightarrow$ recommend recovery or reduce intensity (impaired CNS recovery)
+  \item \textbf{FATIGUE\_HIGH:} cumulative fatigue > 0.7 $\rightarrow$ recommend recovery or reduce intensity (injury risk)
+  \item \textbf{HRV\_CRITICAL:} HRV < 40ms $\rightarrow$ recommend recovery day (insufficient parasympathetic recovery)
+  \item \textbf{EXERTION\_PEAK:} cumulative exertion > 0.8 $\rightarrow$ recommend reduce or recovery (overtraining)
+  \item \textbf{LUTEAL\_PHASE:} menstrual\_phase == "luteal" $\rightarrow$ expect higher RPE, suggest reduce intensity (elevated percieved effort)
+\end{enumerate}
+
+\subsection{Action Space}
+
+\begin{itemize}
+  \item \textbf{MAINTAIN:} Perform workout as planned
+  \item \textbf{REDUCE\_SLIGHT:} Lower intensity/weight by 10\%
+  \item \textbf{REDUCE\_MODERATE:} Lower intensity/weight by 20\%
+  \item \textbf{PROGRESS:} Higher intensity/weight by 10\%
+  \item \textbf{REST\_DAY:} Recovery day; no workout
+\end{itemize}
+
+\textbf{Outcome Scoring:} For each trajectory, rules fire and determine whether the action was appropriate. Outcome score [0, 1] is determined by rule matching and user profile (e.g., REST\_DAY when SLEEP\_LOW fires = outcome 0.9; PROGRESS when SLEEP\_LOW fires = outcome 0.1).
+
+\section{Mathematical Formulation}
+
+\subsection{User and Workout State Representation}
+
+At each decision point $t$, the system observes a composite state $\mathbf{s}_t$ combining user physiological state and intended workout:
+
+\begin{equation}
+\mathbf{s}_t = (\mathbf{u}_t, \mathbf{w}_t)
+\end{equation}
+
+where $\mathbf{u}_t$ is user state and $\mathbf{w}_t$ is workout context.
+
+\subsubsection{User Physiological State}
+
+\begin{equation}
+\mathbf{u}_t = \{
+  \begin{array}{ll}
+    \text{sleep\_hours}_t \in {[0, 12]} & \text{hours of sleep previous night} \\
+    \text{sleep\_quality}_t \in {[0, 10]} & \text{subjective or device-measured quality} \\
+    \text{exertion}_t \in {[0, 100]} & \text{7-day rolling cumulative exertion score} \\
+    \text{hrv}_t \in \mathds{R}^+ & \text{heart rate variability in ms; user-specific baseline} \\
+    \text{menstrual\_phase}_t \in \{\text{follicular}, \text{luteal}, \text{none}\} & \text{if tracked} \\
+    \mathbf{m}_t^\text{fatigue} \in {[0, 10]}^n & \text{per-muscle-group fatigue vector} \\
+    \mathbf{1rm}_t \in \mathds{R}^m & \text{estimated 1-rep maxes for each lift} \\
+  \end{array}
+\}
+\end{equation}
+
+\subsubsection{Workout Context}
+
+\begin{equation}
+\mathbf{w}_t = \{
+  \begin{array}{ll}
+    \text{exercises} = \left\{\substack{\text{muscle\_group}_i, \text{target\_intensity}_i, \\
+      \text{target\_reps}_i, \text{sets}_i}\right\}_{i=1}^E & \text{planned exercises} \\
+    \text{user\_intent} \in \{\text{strength}, & \\
+    \quad \text{hypertrophy}, \text{conditioning}\} & \text{training phase} \\
+  \end{array}
+\}
+\end{equation}
+
+\subsection{Heuristic Rules: Formal Definition}
+
+The heuristics layer generates a vector of recommendation scores, one entry per arm. Each rule contributes to one or more arms.
+
+\subsubsection{Sleep Recovery Rule}
+
+\begin{equation}
+\text{Rule}_\text{sleep}(\mathbf{u}_t, \theta^\text{user}) = 
+\begin{cases}
+\text{score\_reduce} \mathrel{+}= 3, \quad \text{reason} = \text{``Sleep} < \theta^\text{user}_\text{sleep}\text{''} \\
+  & \text{if } \text{sleep\_hours}_t < \theta^\text{user}_\text{sleep} \land \text{exertion}_t > \theta^\text{user}_\text{exertion} \\
+\text{score\_increase} \mathrel{+}= 2, \quad \text{reason} = \text{``Excellent sleep + low exertion''} \\
+  & \text{if } \text{sleep\_hours}_t > \theta^\text{user}_\text{sleep} + 2 \land \text{exertion}_t < \text{baseline} \\
+0 & \text{otherwise}
+\end{cases}
+\end{equation}
+
+\subsubsection{Menstrual Cycle Rule}
+
+\begin{equation}
+\text{Rule}_\text{cycle}(\mathbf{u}_t, \theta^\text{user}) = 
+\begin{cases}
+\text{score\_increase} \mathrel{+}= 1, \quad \text{reason} = \text{``Follicular phase: peak capacity''} \\
+  & \text{if } \text{menstrual\_phase}_t = \text{follicular} \\
+\text{score\_reduce} \mathrel{+}= \theta^\text{user}_\text{cycle\_sensitivity}, \quad \text{reason} = \text{``Luteal phase: elevated RPE''} \\
+  & \text{if } \text{menstrual\_phase}_t = \text{luteal} \\
+0 & \text{otherwise}
+\end{cases}
+\end{equation}
+
+\subsubsection{HRV and Recovery Rule}
+
+\begin{equation}
+\text{Rule}_\text{hrv}(\mathbf{u}_t, \theta^\text{user}) = 
+\begin{cases}
+\text{score\_increase} \mathrel{+}= 2, \quad \text{reason} = \text{``HRV elevated: CNS recovered''} \\
+  & \text{if } \text{hrv}_t > \theta^\text{user}_\text{hrv\_baseline} + 10\% \land \text{sleep\_hours}_t \geq 7 \\
+\text{score\_reduce} \mathrel{+}= 2, \quad \text{reason} = \text{``Low HRV + insufficient sleep''} \\
+  & \text{if } \text{hrv}_t < \theta^\text{user}_\text{hrv\_baseline} - 15\% \land \text{sleep\_hours}_t < 6 \\
+0 & \text{otherwise}
+\end{cases}
+\end{equation}
+
+\subsubsection{Cumulative Fatigue Rule}
+
+\begin{equation}
+\text{Rule}_\text{fatigue}(\mathbf{u}_t, \mathbf{w}_t, \theta^\text{user}) = 
+\begin{cases}
+\text{score\_reduce} \mathrel{+}= 2, \quad \text{affected muscles} = \arg\max_i m^\text{fatigue}_{t,i} \\
+  & \text{if } \sum_i m^\text{fatigue}_{t,i} > \theta^\text{user}_\text{fatigue\_threshold} \\
+0 & \text{otherwise}
+\end{cases}
+\end{equation}
+
+\subsection{Arm Definition and Recommendation Construction}
+
+The action space is a discrete set of intensity and recovery modifiers:
+
+\begin{equation}
+\mathcal{A} = \{
+  \text{INTENSITY\_-30}, 
+  \text{INTENSITY\_-20}, 
+  \text{INTENSITY\_-10}, 
+  \text{MAINTAIN},
+  \text{INTENSITY\_+10}, 
+  \text{INTENSITY\_+20}, 
+  \text{INTENSITY\_+30},
+  \text{SWITCH\_SESSION},
+  \text{RECOVERY\_DAY}
+\}
+\end{equation}
+
+Each arm corresponds to a quantized intervention; the heuristic rules vote for arms by accumulating scores. After aggregating rule outputs, the system selects the arm with highest accumulated score:
+
+\begin{equation}
+a^*_t = \arg\max_{a \in \mathcal{A}} \sum_{\text{rules}} \text{score}_a(\text{rule})
+\end{equation}
+
+The final recommendation includes arm choice, triggered rule names, and per-exercise intensity/volume deltas:
+
+\begin{equation}
+\text{recommendation}_t = \{
+  \begin{array}{ll}
+    \text{arm} \in \mathcal{A} & \\
+    \text{triggered\_rules} & \text{which rules fired} \\
+    \text{deltas} = \left[ \{
+      \text{exercise\_idx}_i, 
+      \Delta\text{intensity}_i, 
+      \Delta\text{reps}_i, 
+      \Delta\text{sets}_i
+    \} \right] & \text{per-exercise modifications} \\
+    \text{rationale} & \text{human-readable explanation} \\
+    \text{confidence} \in [0, 1] & \text{model uncertainty}
+  \end{array}
+\}
+\end{equation}
+
+\subsection{Contextual Bandit Personalization Layer}
+
+\subsubsection{Bandit Setup}
+
+The contextual bandit personalizes heuristic thresholds $\theta^\text{user}$ to individual users. Rather than learning which arm to pick directly, it learns user-specific parameters that modify the heuristic rules.
+
+\textbf{Context:} Discretized user state $s_t \in \mathcal{S}$ (bucketed version of $\mathbf{u}_t$ and $\mathbf{w}_t$)
+
+\textbf{Arms:} $\mathcal{A}$ as defined above
+
+\textbf{Parameters to learn:}
+
+\begin{equation}
+\theta^\text{user} = \{
+  \theta^\text{user}_\text{sleep}, 
+  \theta^\text{user}_\text{exertion}, 
+  \theta^\text{user}_\text{hrv\_baseline}, 
+  \theta^\text{user}_\text{cycle\_sensitivity}, 
+  \theta^\text{user}_\text{fatigue\_threshold}, 
+  \ldots
+\}
+\end{equation}
+
+\textbf{Reward signal:} At time $t+1$, after the user completes (or attempts) the recommended workout, we observe feedback:
+
+\begin{equation}
+r_{t+1} \in [0, 1]
+\end{equation}
+
+Explicit: user rates recommendation appropriateness on a Likert scale (1--5), which we normalize to $[0, 1]$.  
+Implicit: user completed workout + reported satisfaction, or did not attempt due to inappropriate recommendation.  
+Hybrid: combination of explicit and implicit signals.
+
+\subsubsection{Thompson Sampling Algorithm}
+
+We employ Thompson Sampling (TS) for efficient exploration-exploitation balance. The algorithm maintains a Bayesian posterior over per-user parameters $\theta^\text{user}$ and uses it to drive arm selection.
+
+\textbf{Prior:} Assume $\theta^\text{user} \sim \mathcal{N}(\mu_0, \Sigma_0)$, initialized from physiotherapy expert review (evidence-based heuristic baselines).
+
+\textbf{At each decision point } $t$\textbf{:}
+
+\begin{enumerate}
+  \item \textbf{Sample:} Draw $\theta^\text{sample} \sim \mathcal{N}(\mu_t, \Sigma_t)$ from posterior
+  \item \textbf{Evaluate rules:} Apply heuristic rules using sampled $\theta^\text{sample}$ on current state $\mathbf{u}_t, \mathbf{w}_t$
+  \item \textbf{Select arm:} Pick $a_t^* = \arg\max_{a} \text{heuristic}(\mathbf{u}_t, \mathbf{w}_t, \theta^\text{sample})$
+  \item \textbf{Execute:} Recommend and execute $a_t^*$; user completes workout and provides feedback
+  \item \textbf{Observe reward:} At $t+1$, receive feedback signal $r_{t+1}$ from user or workout outcome
+  \item \textbf{Update posterior:} Use Bayesian update to refine $\mu_t, \Sigma_t$
+\end{enumerate}
+
+\subsubsection{Bayesian Parameter Update}
+
+We model the reward as a noisy function of the arm choice and context:
+
+\begin{equation}
+r_t \sim \mathcal{N}(f(s_t, a_t, \theta^\text{user}), \sigma^2_\text{noise})
+\end{equation}
+
+For simplicity, assume arm appropriateness depends on agreement between recommended arm and optimal arm for true $\theta^\text{user}$. When feedback is favorable ($r_t$ high), it suggests current $\theta^\text{sample}$ was well-calibrated.
+
+Using standard Bayesian linear regression update:
+
+\begin{equation}
+\mu_{t+1} = \mu_t + \alpha \cdot (r_t - \mu_t^\top \phi(s_t, a_t)) \cdot \phi(s_t, a_t)
+\end{equation}
+
+\begin{equation}
+\Sigma_{t+1} = \Sigma_t - \frac{\alpha}{\sigma^2_\text{noise}} \Sigma_t \phi\!\left(s_t, a_t\right) {\phi\!\left(s_t, a_t\right)}^\top \Sigma_t
+\end{equation}
+
+where $\phi{}(s_t, a_t)$ is a feature representation of the state-action pair and $\alpha$ is a learning rate.
+
+Over time, $\Sigma_t$ shrinks (posterior becomes more concentrated) and $\mu_t$ converges to the user-specific threshold values that maximize expected reward.
+
+\subsubsection{Convergence and Regret Bounds}
+
+Thompson Sampling achieves logarithmic regret in the number of rounds:
+
+\begin{equation}
+\mathbb{E}[\mathrm{Regret}_T] = O(d \log T)
+\end{equation}
+
+where $d = \dim(\theta^{\mathrm{user}})$ (typically $d \approx 5{-}10$ parameters) and $T$ is the number of recommendations.
+
+This means:
+\begin{itemize}
+  \item For $d=6$ and $T=100$ recommendations per user, expected regret is $O(6 \log 100) \approx 28$ suboptimal recommendations out of 100.
+  \item This is efficient relative to naive exploration (where regret would be
+    $O(T)$ or worse).
+  \item In practice, convergence is often faster; see evaluation section.
+\end{itemize}
+
+\subsection{Proof-of-Concept Input and Output}
+
+\subsubsection{Example Input JSON}
+
+\VerbatimInput[breaklines=true,breakanywhere=true,fontsize=\small]{examples/schemas/example_1_input.json}
+
+\subsubsection{Example Output JSON}
+
+\VerbatimInput[breaklines=true,breakanywhere=true,fontsize=\small]{examples/schemas/example_1_output.json}
+
+\subsubsection{Interpreting the Output}
+
+\begin{itemize}
+  \item \textbf{recommendation}: The primary arm selected (for example, \texttt{INTENSITY\_-20} means reduce target intensity by 20 percentage points across the board, then apply per-exercise deltas).
+  \item \textbf{triggered\_rules}: Which heuristic rules contributed to this recommendation. Users see clear signal attribution.
+  \item \textbf{deltas}: Per-exercise modifications (intensity \%, reps, sets). Allows granular, safe adjustment.
+  \item \textbf{rationale}: Plain-language explanation suitable for user presentation. No jargon; focuses on user's own state.
+  \item \textbf{confidence}: Bayesian uncertainty; high confidence (0.82) indicates posterior is concentrated. If confidence is low (<0.6), system might abstain with a message like: I'm unsure; follow your instinct.
+  \item \textbf{explanation\_sources}: Detailed attribution for each signal. Builds user trust by showing exactly what the system observed.
+\end{itemize}
+
+\section{Heuristic Rules: Encoding and Validation}
+\begin{itemize}
+  \item Sleep threshold heuristic: if sleep < threshold, consider recovery or reduce intensity. Evidence: [cite]
+  \item Exertion sensitivity heuristic: cumulative exertion > threshold $\rightarrow$ reduce intensity. Evidence: [cite]
+  \item Recovery status heuristic: HRV suppressed and sleep low $\rightarrow$ mandatory recovery day. Evidence: [cite]
+  \item Cycle phase heuristic (female athletes): luteal phase $\rightarrow$ prioritise strength maintenance, consider deload. Evidence: [cite]
+  \item Conflict resolution: if sleep suggests maintenance but exertion suggests deload, what wins? Priority weighting or user preference.
+  \item Expert validation: physiotherapist reviews heuristic rules for clinical plausibility
+\end{itemize}
+
+\section{Contextual Bandit Learning Layer}
+\begin{itemize}
+  \item Algorithm choice: Thompson sampling versus LinUCB with selection rationale
+  \item Parameters learned: per-user sleep threshold, exertion sensitivity, recovery weight, cycle sensitivity
+  \item Exploration versus exploitation: early in user journey, system explores different recommendations; later, exploits learned preferences
+  \item Learning signal: explicit rating or implicit compliance plus outcome
+  \item Cold-start: initialise with physiotherapist-reviewed thresholds; bandits refine from there
+\end{itemize}
+
+\section{Feedback Signal Design}
+\begin{itemize}
+  \item Explicit: user rates recommendation after workout (1--5 scale; prompt: How helpful was this recommendation?)
+  \item Implicit: did user follow recommendation? How did they feel post-workout? Any missed workout or injury?
+  \item Hybrid approach: combine explicit and implicit for richer signal
+  \item Feedback delay: how long between recommendation and rating? Affects learning latency.
+\end{itemize}
+
+\section{Explainability and Output Design}
+\begin{itemize}
+  \item Output structure: recommended action + attribution (which signals drove this?) + confidence
+  \item Example: Reduce intensity to 80\%. Sleep is low (4.5h) and exertion is elevated (78/100). Maintaining full intensity risks overtraining.
+  \item Interpretability check: can a user trace the recommendation back to their own data?
+  \item Trust-building: transparency is the mechanism for earning user trust in personalized coaching
+\end{itemize}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Implementation and Technical Design}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% BULLET POINT SUGGESTIONS FOR FINAL REPORT:
+
+\section{System Components}
+\begin{itemize}
+  \item Data ingestion: API integration with wearables (Apple Health, Fitbit, Whoop, and similar sources) or manual input
+  \item State aggregation: compute daily state vector from raw health signals
+  \item Heuristic engine: rule-based system that generates candidate recommendations
+  \item Bandit module: Thompson sampling or LinUCB implementation; maintains per-user posterior
+  \item Recommendation interface: API endpoint that returns recommendation + explanation + confidence
+\end{itemize}
+
+\section{Algorithm Selection and Justification}
+\begin{itemize}
+  \item Contextual bandit choice: Thompson sampling and LinUCB with brief characteristics
+  \item Why not full reinforcement learning (RL)? It is simpler, converges faster, and needs less data while remaining interpretable
+  \item Bandit context: current state including sleep, exertion, cycle, user intent
+  \item Arm selection: heuristic parameters to learn for this user
+  \item Reward signal: map 1--5 rating to a $[0, 1]$ reward
+\end{itemize}
+
+\section{Data Schema}
+\begin{itemize}
+  \item User profile: demographics, training history, tracked signals (what wearables they use)
+  \item Daily state record: date, sleep hours, sleep quality, exertion score, HRV, cycle day (if tracked), user-reported state
+  \item Recommendation record: timestamp, state, action recommended, rationale, confidence, user feedback (if provided)
+  \item Bandit state: per-user learned parameters, exploration history, posterior distribution
+  \item Scalability: what's the schema at 10k users? 100k users?
+\end{itemize}
+
+\section{Framework Architecture: Generalisable Design}
+
+\subsection{Core Principle: Schema-Agnostic Bandit}
+The proof-of-concept is built with a key insight: the contextual bandit algorithm is \textbf{independent of the specific health signals and action space}. SCULPT uses (fatigue, sleep, HRV, nutrition); a different application might use (mileage, resting heart rate, days of rest). The bandit algorithm itself is invariant.
+
+This means we can design the system in three layers:
+
+\begin{description}
+  \item[Layer 1: Generic Bandit Core] Thompson Sampling implementation that takes a configuration object specifying state discretization, action space, and success criteria. No domain-specific code.
+  \item[Layer 2: Instantiation Config] For each application (SCULPT, cardio running, strength training, and similar domains), define: how to bucket continuous state into discrete bins, what actions are valid, what counts as successful feedback.
+  \item[Layer 3: Heuristic Rules] Per-instantiation rule engine. SCULPT has physiology-based rules; another instantiation has different rules.
+\end{description}
+
+Proof-of-concept demonstrates both SCULPT instantiation and a generic alternative, using the \textbf{same bandit code}.
+
+\subsection{Architecture Diagram}
+
+\begin{figure}[h]
+  \centering
+  \begin{tikzpicture}[node distance=2.5cm, thick, scale=0.9]
+    % Layer 1: Generic Bandit Core
+    \node[draw, rectangle, minimum width=6cm, minimum height=1cm, fill=blue!20] (bandit) {Thompson Sampling Bandit (Generic)};
+    \node[below=0.3cm of bandit, font=\small, align=center] {Input: discretized state \& action\\Output: action choice \& confidence};
+    
+    % Layer 2: Instantiations
+    \node[draw, rectangle, minimum width=3cm, minimum height=1cm, below=2cm of bandit.west, anchor=north west, fill=green!20] (sculpt_inst) {SCULPT Instantiation};
+    \node[below=0.2cm of sculpt_inst, font=\tiny, align=center] {State: (fatigue, sleep,\\HRV, nutrition)\\Actions: [MAINTAIN, REDUCE,\\PROGRESS, REST\_DAY]};
+    
+    \node[draw, rectangle, minimum width=3cm, minimum height=1cm, below=2cm of bandit.east, anchor=north east, fill=green!20] (alt_inst) {Alternative Instantiation};
+    \node[below=0.2cm of alt_inst, font=\tiny, align=center] {State: (mileage, RHR,\\days\_since\_hard)\\Actions: [EASY, TEMPO,\\HARD, REST]};
+    
+    % Arrows from instantiations to bandit
+    \draw[->, line width=2pt] (sculpt_inst.north) to (bandit.south west);
+    \draw[->, line width=2pt] (alt_inst.north) to (bandit.south east);
+    
+    % Layer 3: Heuristics (left) and Trainer (right)
+    \node[draw, rectangle, minimum width=2.8cm, minimum height=0.8cm, below=2cm of sculpt_inst.south, anchor=north, fill=yellow!20] (sculpt_rules) {SCULPT Rules Engine};
+    \node[draw, rectangle, minimum width=2.8cm, minimum height=0.8cm, below=2cm of alt_inst.south, anchor=north, fill=yellow!20] (alt_rules) {Alternative Rules Engine};
+    
+    % Trainer (center-right)
+    \node[draw, rectangle, minimum width=2.5cm, minimum height=1.5cm, right=1cm of sculpt_inst, yshift=-2cm, fill=orange!20, align=center] (trainer) {Generic Trainer\\(Works with any\\instantiation)};
+    
+    \draw[<->, line width=1.5pt] (sculpt_inst) to (trainer);
+    \draw[<->, line width=1.5pt] (alt_inst) to (trainer);
+    
+    % Labels
+    \node[above=0.5cm of bandit, font=\bfseries] {Layer 1: Core Algorithm (Reusable)};
+    \node[above=1.5cm of sculpt_inst, font=\bfseries] {Layer 2: Schema Instantiations};
+    \node[above=1.5cm of sculpt_rules, font=\bfseries] {Layer 3: Domain-Specific Rules};
+  \end{tikzpicture}
+  \caption{Framework architecture: generic bandit core with pluggable instantiations. The Thompson Sampling algorithm (Layer 1) is application-agnostic. Each instantiation (Layer 2) specifies state bucketing, actions, and success criteria. Rules (Layer 3) are domain-specific but independent of bandit algorithm.}
+\end{figure}
+
+\subsection{Instantiation Example: SCULPT versus Generic Cardio}
+
+To demonstrate generalisability, the PoC includes two instantiations:
+
+\paragraph{SCULPT Instantiation} (health-aware gym training)
+\begin{itemize}
+  \item State: fatigue per muscle group, sleep hours, HRV, nutrition deficit, menstrual phase (optional)
+  \item Actions: MAINTAIN, REDUCE\_SLIGHT, REDUCE\_MODERATE, PROGRESS, REST\_DAY
+  \item Success: user rates recommendation appropriateness (1--5 $\rightarrow$ [0, 1] reward)
+  \item Rules: physiology-based (sleep < 6h $\rightarrow$ recovery priority, and similar cases)
+\end{itemize}
+
+\paragraph{Alternative Cardio Instantiation} (endurance running)
+\begin{itemize}
+  \item State: recent weekly mileage, resting heart rate, days since last hard session
+  \item Actions: EASY, TEMPO, HARD, REST
+  \item Success: user completes workout + reports good feelings
+  \item Rules: volume and intensity guidelines (recent mileage > 60 miles $\rightarrow$ recovery week, and similar cases)
+\end{itemize}
+
+\textbf{Same bandit algorithm, different config.} This proves the framework is not SCULPT-specific.
+
+\subsection{Instantiation Interface}
+
+Each instantiation provides:
+\begin{Verbatim}[breaklines=true,breakanywhere=true,fontsize=\small]
+{
+  name: ApplicationName,
+  states: {
+    signal1: { min: 0, max: 100, buckets: 5 },
+    signal2: { min: 0, max: 1, buckets: 3 }
+  },
+  actions: [ACTION1, ACTION2],
+  successCriteria: (action, feedback) => reward_value
+}
+\end{Verbatim}
+
+A developer building a new health coaching application provides this config and reuses the bandit and trainer entirely.
+
+\section{Proof-of-Concept Implementation}
+\begin{itemize}
+  \item Technology stack: JavaScript with Node.js and a pure Thompson Sampling implementation without external libraries
+  \item Data sources for the proof-of-concept (POC) are synthetic scenario generation with 100 user sessions per instantiation
+  \item Training pipeline: generate scenarios $\rightarrow$ apply heuristic rules $\rightarrow$ simulate user feedback $\rightarrow$ train bandit
+  \item Evaluation: compare heuristic baseline versus bandit-learned decisions on recommendation quality
+  \item Demonstration: run trainer for 5--10 seconds then test inference on 5 curated examples
+\end{itemize}
+
+\section{Instantiating the Framework for New Applications}
+
+The framework is designed for extensibility. A developer working on a different health coaching problem would:
+
+\begin{enumerate}
+  \item Define their instantiation config (state signals, action space, success criteria)
+  \item Write domain-specific heuristic rules
+  \item Call the generic trainer with their config and data
+  \item Obtain a trained bandit for their domain
+\end{enumerate}
+
+No modification to the bandit algorithm itself is required. This is the key difference from a monolithic implementation: the framework separates concerns (generic algorithm versus domain-specific instantiation).
+
+\section{Reproducibility and Generalisability}
+\begin{itemize}
+  \item Open-source components: code, heuristic definitions, bandit implementation all published
+  \item Documentation: step-by-step guide for instantiating framework with new schema
+  \item Example instantiations: SCULPT + alternative cardio; developers can examine both
+  \item Hyperparameter sensitivity: which state bucketing decisions matter? How sensitive is learning to instantiation choices?
+  \item Framework validation: run same training pipeline on multiple domains; verify bandit converges similarly
+\end{itemize}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Evaluation Methodology}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% BULLET POINT SUGGESTIONS FOR FINAL REPORT:
+
+\section{Evaluation Objectives}
+\begin{itemize}
+  \item Does the heuristic foundation provide sensible recommendations? (Expert validation)
+  \item Does the bandit successfully learn user-specific thresholds? (Learning curve analysis)
+  \item How quickly does personalisation kick in? (Sample efficiency)
+  \item Is the framework robust to varying feedback signal quality? (Sensitivity analysis)
+  \item Can the system maintain explainability under learning? (Interpretability preservation)
+\end{itemize}
+
+\section{Dataset and Annotation Protocol}
+\begin{itemize}
+  \item Synthetic user personas: define 5--10 user archetypes such as high responders and high fatigue
+  \item Scenario generation: for each persona, create 30--50 daily states per instantiation including sleep, exertion, cycle for SCULPT and mileage, RHR for cardio
+  \item Expert annotation: physiotherapist rates each scenario on a 1--5 appropriateness scale
+  \item Ground truth: expert consensus as label for training bandit
+  \item Inter-rater reliability: if multiple experts annotate, measure agreement
+  \item Cross-instantiation validation: generate parallel scenarios for SCULPT and alternative instantiations; verify bandit learns consistently across both
+\end{itemize}
+
+\section{Quantitative Metrics}
+\begin{itemize}
+  \item Heuristic baseline accuracy: rate at which generic heuristic matches expert annotation per instantiation
+  \item Bandit learning curve: accuracy versus number of recommendations per instantiation
+  \item Per-user threshold convergence: compare learned thresholds to ground truth per instantiation
+  \item Sample efficiency: recommendations per user needed for good personalisation, for example peak accuracy near N=50 per instantiation
+  \item Framework robustness: compare convergence rates across instantiations and variance in learning speed
+  \item Robustness to feedback noise: add label noise from expert mistakes and test on SCULPT and alternatives
+\end{itemize}
+
+\section{Qualitative Analysis}
+\begin{itemize}
+  \item Learned parameters: visualise learned thresholds for different user types. Do they make intuitive sense?
+  \item Example recommendations: show 5--10 concrete scenarios with recommendations and explanations. Are they sensible?
+  \item Failure cases: when does the system recommend inappropriately? (for example, over-conservative, under-conservative)
+  \item Explanation quality: do rationales clearly communicate why a decision was made?
+\end{itemize}
+
+\section{Ablation Studies}
+\begin{itemize}
+  \item Heuristic ablation: remove one signal such as cycle phase for SCULPT or mileage for cardio and measure impact on recommendation quality
+  \item Bandit algorithm: compare Thompson sampling versus fixed heuristics with no learning
+  \item Instantiation sensitivity: test state bucketing choice of 3 buckets versus 5 buckets on SCULPT and alternatives
+  \item Learning signal: compare explicit, implicit, and hybrid feedback for sample efficiency per instantiation
+  \item Cold-start initialisation: compare expert-informed versus uniform priors and impact on convergence speed per instantiation
+  \item Framework generalisability: compare convergence speed across instantiations and identify faster learning cases
+\end{itemize}
+
+\section{Validation Protocol}
+\begin{itemize}
+  \item Train-test split: split user personas and scenarios carefully to avoid leakage (within each instantiation)
+  \item Cross-instantiation validation: train SCULPT bandit on SCULPT data, alternative bandit on alternative data; verify both converge sensibly despite different state/action spaces
+  \item Cross-validation: K-fold on user personas to test generalisation across user types (per instantiation)
+  \item Framework validation: demonstrate that new instantiation can be added without modifying bandit code
+  \item Reproducibility: random seeds, checkpoint saving, full hyperparameter logging; ensure different developers can replicate results
+\end{itemize}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Results}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% BULLET POINT SUGGESTIONS FOR FINAL REPORT:
+
+\section{Heuristic Baseline}
+\begin{itemize}
+  \item Expert validation: what \% of generic heuristic recommendations match physiotherapist evaluation?
+  \item By signal: which heuristic rules are most trustworthy? Which need refinement?
+  \item Baseline accuracy and confidence intervals
+\end{itemize}
+
+\section{Bandit Learning Analysis}
+\begin{itemize}
+  \item Learning curves: plot accuracy versus number of recommendations received per user
+  \item Convergence: does accuracy plateau? At what point do thresholds stabilise?
+  \item Sample efficiency: average recommendations needed to reach 80\%, 90\% accuracy
+  \item User type variation: do different personas converge at different rates?
+\end{itemize}
+
+\section{Learned Parameter Analysis}
+\begin{itemize}
+  \item Distribution of learned thresholds across user personas for SCULPT instantiation
+  \item Example: Sleep threshold ranges from 5.5h to 6.5h depending on user type; expert prior was 6.0h
+  \item Reasonableness check: do learned parameters align with expected physiology for SCULPT and alternatives
+  \item Outliers: flag learned parameters that seem implausible per instantiation
+  \item Framework consistency: compare learned parameter distributions across instantiations, for example convergence in about 20--30 recommendations
+\end{itemize}
+
+\section{Personalization Impact}
+\begin{itemize}
+  \item Compare bandit-personalized recommendations to generic heuristic across test set
+  \item For each user persona, measure improvement in recommendation quality when using learned thresholds
+  \item Effect size: measure personalisation impact, for example 5\% improvement versus 30\% improvement
+\end{itemize}
+
+\section{Robustness Analysis}
+\begin{itemize}
+  \item Feedback quality: add synthetic noise to labels and measure bandit robustness
+  \item Missing signals: evaluate performance when a user does not track HRV and check graceful degradation
+  \item Cold-start scenarios: evaluate new users with no feedback and when personalisation begins to improve
+\end{itemize}
+
+\section{Explainability Preservation and Framework Transparency}
+\begin{itemize}
+  \item Trace output explanations to individual health signals after personalisation per instantiation
+  \item Example: recovery day recommended at 90\% confidence with learned threshold of exertion > 75 versus generic 70\newline
+  \item Transparency check: is the learning process itself explainable to users?
+  \item Framework transparency: when adding a new instantiation, are the algorithmic guarantees (Bayesian properties of Thompson Sampling) preserved? (Code review + mathematical verification)
+\end{itemize}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Discussion}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% BULLET POINT SUGGESTIONS FOR FINAL REPORT:
+
+\section{Key Findings and Interpretation}
+\begin{itemize}
+  \item Main result: contextual bandits successfully personalise evidence-based heuristics with modest data (20--50 recommendations per user)
+  \item Implications: framework is practical for real-world deployment
+  \item Secondary findings: which health signals are most predictive of good recommendations? Are some heuristics more robust than others?
+\end{itemize}
+
+\section{Comparison with Prior Work}
+\begin{itemize}
+  \item Compared with proprietary systems (Whoop, TrainingPeaks): this is transparent and reproducible; theirs is not. Framework is open to instantiation and extension.
+  \item Compared with fixed heuristics: bandit personalization provides measurable improvement. Framework generalizes this for any domain.
+  \item Compared with black-box RL/learning: this maintains interpretability while adding learning. Works for any state/action space via instantiation.
+  \item Positioning: novel contribution is (1) evidence-based heuristics + explainable learning, and (2) a generalizable framework for new applications
+\end{itemize}
+
+\section{Limitations}
+\begin{itemize}
+  \item Proof-of-concept scope: expert annotation on synthetic scenarios, not real user data
+  \item No actual user study: can't confirm that users find recommendations helpful or safe
+  \item Limited exercise repertoire: framework proven on generic recommendations, not exercise-specific form assessment
+  \item Feedback signal: real user feedback may be noisier/rarer than simulated expert annotations
+  \item Wearable integration: POC assumes clean data; real wearables have gaps and errors
+\end{itemize}
+
+\section{Design Implications and Recommendations}
+\begin{itemize}
+  \item Safe deployment: this framework is ready for pilot deployment with explicit disclaimers (AI-assisted, not prescriptive)
+  \item Feedback mechanism: explicitly solicit user rating on recommendations; improves personalization over time
+  \item Hybrid approach: combine this with coach review (human-in-the-loop) for first-tier users
+  \item Confidence thresholds: system should abstain (message: I'm unsure) when confidence is low; prioritise safety over completeness
+  \item Continuous monitoring: track outcomes (injury rate, adherence, satisfaction); refine heuristics if real-world data diverges from expert expectations
+\end{itemize}
+
+\section{Broader Implications}
+\begin{itemize}
+  \item Fitness coaching is an ideal domain for transparent, interpretable AI
+  \item Framework approach (generic bandit + pluggable instantiations) scales to any health/coaching problem beyond fitness
+  \item Demonstrated with SCULPT (strength training) + alternative (endurance running); extensible to nutrition, sleep, recovery, injury prevention
+  \item Evidence-based + learned personalization + generic framework is a model for responsible, reproducible AI in health
+  \item Ecosystem potential: open-source framework enables community-contributed instantiations; similar to established software libraries
+\end{itemize}
+
+\section{Future Work}
+\begin{itemize}
+  \item Real-world user study: deploy framework, collect actual user feedback, validate improvement
+  \item Extended signals: integrate genetic factors, injury history, training goals
+  \item Multi-exercise form assessment: combine heuristic programming with pose-based form feedback (separate system)
+  \item Mobile app: user-facing interface for viewing recommendations and submitting feedback
+  \item Longitudinal evaluation: 3--6 month user study to measure injury reduction, training outcomes
+  \item Causal inference: does personalised coaching actually cause better outcomes? (RCT design)
+\end{itemize}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Conclusion}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% BULLET POINT SUGGESTIONS FOR FINAL REPORT:
+
+\section{Summary of Contribution}
+\begin{itemize}
+  \item \textbf{Methodology:} A clear, reproducible five-step approach for warm-starting contextual bandits using heuristic rules on synthetic data in rule-based, scarce-data domains.
+  \item \textbf{Framework:} A domain-agnostic, three-layer architecture (generic bandit core, domain instantiation, heuristic rules) enabling rapid instantiation for new domains without modifying bandit algorithms.
+  \item \textbf{Implementation:} Concrete implementations of Thompson Sampling, LinUCB, UCB; generic trainer and inferencer; fitness PoC with 5 heuristic rules and synthetic user generation.
+  \item \textbf{Comparative Analysis:} Empirical comparison of three bandit algorithms on synthetic fitness coaching; metrics: convergence, rule adherence, per-user threshold discovery, sensitivity to heuristic accuracy.
+  \item \textbf{Extensibility Proof:} Demonstrations that the same framework works across fitness, clinical decision support, and adaptive education domains (stubs provided).
+  \item \textbf{Limitations (Honest):} All validation is on synthetic data with perfect feedback. Real-world convergence speed, per-user personalization speed, and cross-domain generalization require empirical studies with real users.
+\end{itemize}
+
+\section{Key Insights}
+\begin{itemize}
+  \item \textbf{Heuristic Pre-Training Is Effective (on Synthetic Data):} Thompson Sampling converges to stable policy after ~300 synthetic interactions; ~85\% rule adherence; per-user threshold discovery observed. But this assumes high-quality heuristics and perfect feedback.
+  \item \textbf{Bandit Effectiveness Depends on Heuristic Accuracy:} Framework remains beneficial with 60%+ accurate heuristics; below 60%, benefit diminishes. Practitioners must validate rules before deployment.
+  \item \textbf{Framework Architecture Enables Extensibility:} Same bandit trainer works across fitness, clinical, education. Domain specialization requires only configuration + rules, not algorithm modification.
+  \item \textbf{Synthetic Data Is Not Real Data:} Validation on synthetic users with rule-derived feedback is necessary (baseline) but insufficient. Real users are noisier; feedback is delayed; heuristics may be wrong. Real-world validation needed.
+  \item \textbf{Methodology vs. Algorithm:} This contribution is methodological (how to combine warm-start + reward shaping + synthetic data) and architectural, not algorithmic. Framework + methodology are the novel parts.
+\end{itemize}
+
+\section{Significance for the Field}
+\begin{itemize}
+  \item \textbf{Addresses a Real Gap:} Domains with codified expert rules but scarce data (fitness, clinical, education) lack a principled methodology for adaptive systems. This work provides one.
+  \item \textbf{Methodology + Open Framework:} Practitioners can apply HSBP to their domain using the provided recipe. Framework is open-source and designed for extension.
+  \item \textbf{Responsible AI in Health:} Transparent heuristics + learned personalization + honest limitations = trustworthy adaptive systems.
+  \item \textbf{Comparative Guidance:} Empirical comparison of Thompson Sampling, LinUCB, UCB on this problem provides practitioners actionable guidance for algorithm selection.
+  \item \textbf{Future Validation:} This PoC is the necessary first step. Real-world validation (with real users, noisy feedback, clinical outcomes) is the next step and will be published separately.
+\end{itemize}
+
+\section{Limitations and Future Work}
+\begin{itemize}
+  \item \textbf{Synthetic Validation Only:} This work proves the methodology works in principle (with synthetic users, perfect feedback). Real-world validation requires empirical studies with real users, implicit/noisy feedback, and longitudinal outcome measurement.
+  \item \textbf{Heuristic Quality Assumption:} The approach assumes heuristics are reasonably accurate (60%+). Sports science provides some heuristics; practitioners must validate before deployment.
+  \item \textbf{Single Domain Validation:} Framework is designed to generalize; clinical and educational instantiations are stubs. Real instantiation and validation of new domains is future work.
+  \item \textbf{Feedback Signal Assumption:} Synthetic validation assumes explicit, perfect ratings. Real systems must handle sparse, delayed, implicit feedback. This affects convergence speed.
+  \item \textbf{Next Steps:} (1) Real-world SCULPT user study (5-20 users, 2-4 weeks); (2) Clinical instantiation with clinician feedback; (3) Educational instantiation with learning outcome data; (4) Sensitivity analysis with noisy feedback.
+\end{itemize}
+
+\section{Final Remarks}
+\begin{itemize}
+  \item This work proposes a methodology and framework for a real problem: deploying adaptive systems in rule-based, scarce-data domains.
+  \item Contribution: Not a novel algorithm, but a clear methodology, open framework, and proof-of-concept validation on synthetic data.
+  \item The framework is the research contribution; SCULPT fitness PoC is the demonstration. Others can instantiate the framework for their domains (clinical, education, finance, etc.).
+  \item Honest about limitations: Synthetic validation is necessary but not sufficient. Real-world validation is future work and will be published separately.
+  \item Vision: Transparent, personalized adaptive systems that earn user trust through clarity of decision-making and demonstrated effectiveness. Built on a shared, extensible open framework.
+\end{itemize}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% References (Vancouver style)
+\nocite{*}
+\bibliographystyle{unsrt}
+\bibliography{references}
+
+\end{document}

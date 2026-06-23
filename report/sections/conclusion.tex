@@ -1,0 +1,43 @@
+\section{Summary of Contributions}
+\label{sec:conc-contributions}
+This dissertation presents a glass-box, rule-based recommendation engine for adaptive fitness coaching. The system combines biometric observations (sleep, HRV, resting heart rate, wearable strain, menstrual cycle phase) with a planned workout to produce per-exercise recommendations: \texttt{MAINTAIN}, \texttt{REDUCE}, \texttt{DEFER}, or \texttt{INCREASE}.
+
+The engine models readiness per muscle group using recovery, fatigue, and menstrual cycle effects, while demand is derived from workout intensity and exercise-specific muscle contributions. A global readiness floor triggers \texttt{DEFER} before other decision rules are applied. All outputs remain fully auditable through named physiological parameters, with only transparent per-user latent variables being learned.
+
+The work makes three main contributions. First, a direct luteal-phase readiness adjustment gives menstrual cycle phase independent influence regardless of sleep quality. Second, an MSS-constrained attribution method produces concise explanations by identifying only the factors necessary to justify a recommendation. Third, the system demonstrates how observable failures in earlier designs informed targeted corrections with clear physiological justification.
+
+An end-to-end prototype was implemented using a FastAPI backend and React Native (Expo) frontend with HealthKit integration on iOS.
+
+\section{Reflections on Design}
+\label{sec:conc-reflections}
+Two lessons emerged from development. First, rule-based safety systems depend heavily on correct parameter scaling and decision ordering. Earlier formulations could not trigger meaningful fatigue reductions or allowed unsafe recommendations to bypass defer logic entirely. These issues only became visible through end-to-end testing with realistic physiological inputs.
+
+Second, physiological signals must remain independent within the model. Earlier designs routed menstrual cycle effects through sleep recovery, making cycle-related impacts invisible for well-rested users. Separating these channels improved both recommendation quality and explanatory transparency.
+
+\section{Key Findings}
+\label{sec:conc-findings}
+Exercise contribution weights must be physiologically grounded. Earlier values underestimated muscular demand and prevented the system from producing appropriate \texttt{REDUCE} or \texttt{DEFER} outputs. Rescaling these values restored realistic behaviour.
+
+A global readiness floor of 0.20 achieved near-perfect recall on severely depleted synthetic personas, intentionally prioritising safety over precision. Direct luteal-phase modulation remained detectable even for well-rested users, while the MSS constraint reduced unnecessary explanation complexity.
+
+\section{Relation to Prior Work}
+\label{sec:conc-related}
+Rule-based systems are already widely used in sports science through periodisation models, return-to-play protocols, and autoregulation heuristics. This work extends that tradition through explicit physiological modelling and fully auditable inference.
+
+Black-box approaches such as neural networks and reinforcement learning can achieve stronger personalisation, but at the cost of interpretability. For health-related recommendations, transparent reasoning offers a clearer basis for trust, validation, and correction.
+
+\section{Limitations}
+\label{sec:conc-limitations}
+Evaluation was limited to synthetic personas, with no real-user validation. Key parameters, including contribution weights and defer thresholds, were calibrated using simulated users rather than clinical populations. The system also lacks persistent storage, authentication, and mechanisms for detecting broader clinical conditions.
+
+The attribution method is inspired by Shapley analysis but does not fully account for correlated factors such as sleep and HRV. Parameter tuning against synthetic behaviour also risks optimising against the simulation rather than reality.
+
+\section{Future Work}
+\label{sec:conc-future}
+Future work should focus on real-user validation under ethical oversight and parameter learning from longitudinal outcomes. Robustness testing under measurement noise would help characterise system stability, while clinical validation of defer thresholds is necessary before any medical deployment.
+
+Additional priorities include expanding the exercise catalogue, supporting more wearable integrations, and implementing production infrastructure such as authentication and persistent storage.
+
+\section{Closing Remarks}
+\label{sec:conc-closing}
+This work demonstrates a transparent, physiologically-grounded approach to adaptive fitness recommendations in which every decision remains inspectable and explainable. The glass-box design deliberately prioritises auditability over opaque optimisation, making the system easier to trust, critique, and improve. Real-world validation and clinical refinement remain the next essential steps.
